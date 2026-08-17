@@ -3,24 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>График работы 2/2 — Календарь с Firebase + Годовой вид</title>
+    <title>График 2/2 — Тёмный календарь</title>
     <style>
+        /* ──────────── Глобальные переменные ──────────── */
         :root {
-            --work-bg: #fff9c4;
-            --work-border: #f9a825;
-            --work-text: #5d4037;
-            --rest-bg: #bbdefb;
-            --rest-border: #1565c0;
-            --rest-text: #0d3b66;
-            --today-ring: #ff5722;
-            --other-month-opacity: 0.4;
-            --cell-radius: 10px;
-            --mini-cell-radius: 4px;
-            --transition-speed: 0.15s;
-            --bg: #f5f5f5;
-            --card-bg: #ffffff;
-            --text: #2c2c2c;
-            --shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-card: #1c2128;
+            --bg-elevated: #21262d;
+            --bg-hover: #30363d;
+            --text-primary: #f0f6fc;
+            --text-secondary: #8b949e;
+            --text-muted: #484f58;
+            --border-color: #30363d;
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+
+            --work-bg: #1b3a2a;
+            --work-border: #2ea043;
+            --work-text: #7ee787;
+
+            --rest-bg: #3d1a1a;
+            --rest-border: #da3633;
+            --rest-text: #ff7b72;
+
+            --accent: #6c63ff;
+            --accent-hover: #5a52e0;
+            --today-ring: #6c63ff;
+
+            --radius: 14px;
+            --radius-sm: 8px;
+            --transition: 0.2s ease;
             --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
         }
 
@@ -32,117 +44,114 @@
 
         body {
             font-family: var(--font);
-            background: linear-gradient(135deg, #e8eaf6 0%, #f5f5f5 50%, #e3f2fd 100%);
+            background: var(--bg-primary);
             min-height: 100vh;
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 20px;
-            color: var(--text);
-            position: relative;
-            transition: background 0.4s ease;
+            color: var(--text-primary);
+            transition: background 0.3s ease;
         }
 
         /* ── Индикатор синхронизации ── */
         .sync-indicator {
             position: fixed;
-            top: 15px;
+            top: 16px;
             right: 20px;
             display: flex;
             align-items: center;
-            gap: 8px;
-            background: white;
-            padding: 8px 16px;
-            border-radius: 20px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            gap: 10px;
+            background: var(--bg-secondary);
+            padding: 8px 18px;
+            border-radius: 40px;
+            box-shadow: var(--shadow);
             font-size: 0.85rem;
             font-weight: 600;
             z-index: 100;
             user-select: none;
-            transition: all 0.3s ease;
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
         }
         .sync-dot {
             width: 10px;
             height: 10px;
             border-radius: 50%;
-            background: #ccc;
+            background: #484f58;
             transition: background 0.3s;
         }
         .sync-dot.synced {
-            background: #4caf50;
-            box-shadow: 0 0 8px rgba(76, 175, 80, 0.5);
+            background: #3fb950;
+            box-shadow: 0 0 10px rgba(63, 185, 80, 0.5);
         }
         .sync-dot.syncing {
-            background: #ff9800;
+            background: #d29922;
             animation: pulse 0.8s infinite;
         }
         .sync-dot.error {
-            background: #f44336;
+            background: #f85149;
         }
         @keyframes pulse {
-            0%,
-            100% {
-                opacity: 1;
-            }
-            50% {
-                opacity: 0.4;
-            }
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.9); }
         }
 
+        /* ── Основной контейнер ── */
         .container {
-            background: var(--card-bg);
-            border-radius: 20px;
+            background: var(--bg-card);
+            border-radius: var(--radius);
             box-shadow: var(--shadow);
             padding: 24px 20px 20px;
             max-width: 520px;
             width: 100%;
             display: flex;
             flex-direction: column;
-            gap: 16px;
+            gap: 18px;
             transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid var(--border-color);
             position: relative;
             overflow: hidden;
         }
         .container.year-view {
             max-width: 1100px;
-            gap: 20px;
+            gap: 22px;
             padding: 28px 24px 24px;
         }
 
-        /* ── Кнопка переключения вида ── */
+        /* ── Переключатель вида ── */
         .view-toggle {
             position: absolute;
-            top: 16px;
-            left: 20px;
+            top: 14px;
+            left: 18px;
             display: flex;
             gap: 4px;
-            background: #f0f0f0;
-            border-radius: 20px;
-            padding: 3px;
+            background: var(--bg-elevated);
+            border-radius: 30px;
+            padding: 4px;
             z-index: 10;
-            transition: all 0.3s ease;
+            border: 1px solid var(--border-color);
         }
         .view-toggle button {
-            padding: 6px 14px;
+            padding: 6px 16px;
             border: none;
-            border-radius: 18px;
+            border-radius: 30px;
             background: transparent;
             cursor: pointer;
             font-size: 0.8rem;
             font-weight: 600;
-            color: #777;
+            color: var(--text-secondary);
             transition: all 0.25s ease;
             font-family: var(--font);
             white-space: nowrap;
         }
         .view-toggle button.active {
-            background: #fff;
-            color: #333;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
-            transform: scale(1.03);
+            background: var(--accent);
+            color: #fff;
+            box-shadow: 0 0 12px rgba(108, 99, 255, 0.3);
         }
         .view-toggle button:hover:not(.active) {
-            color: #555;
+            color: var(--text-primary);
+            background: var(--bg-hover);
         }
 
         /* ── Шапка с навигацией ── */
@@ -150,61 +159,60 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
+            gap: 8px;
             user-select: none;
-            transition: all 0.4s ease;
+            margin-top: 8px;
         }
         .year-view .header {
-            justify-content: center;
-            gap: 12px;
+            gap: 14px;
         }
 
         .nav-btn {
-            width: 38px;
-            height: 38px;
-            border: 2px solid #e0e0e0;
+            width: 40px;
+            height: 40px;
+            border: 1px solid var(--border-color);
             border-radius: 50%;
-            background: #fff;
+            background: var(--bg-elevated);
             cursor: pointer;
-            font-size: 1.1rem;
-            color: #555;
+            font-size: 1.2rem;
+            color: var(--text-secondary);
             display: flex;
             align-items: center;
             justify-content: center;
-            transition: all var(--transition-speed);
+            transition: all var(--transition);
             flex-shrink: 0;
             line-height: 1;
         }
         .nav-btn:hover {
-            background: #f0f0f0;
-            border-color: #bbb;
-            color: #222;
+            background: var(--bg-hover);
+            color: var(--text-primary);
+            border-color: var(--accent);
             transform: scale(1.05);
         }
         .nav-btn:active {
-            transform: scale(0.94);
-            transition: 0.05s;
+            transform: scale(0.92);
+            transition: 0.06s;
         }
         .nav-btn.double {
             font-weight: 700;
             letter-spacing: -1px;
+            font-size: 1rem;
         }
 
         .month-title {
-            font-size: 1.3rem;
+            font-size: 1.4rem;
             font-weight: 700;
             text-align: center;
-            text-transform: capitalize;
-            letter-spacing: 0.3px;
-            color: #333;
-            min-width: 140px;
+            color: var(--text-primary);
+            min-width: 150px;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
+            letter-spacing: 0.3px;
             transition: all 0.35s ease;
         }
         .year-view .month-title {
-            font-size: 1.6rem;
+            font-size: 1.8rem;
             min-width: 100px;
         }
 
@@ -216,21 +224,20 @@
             text-align: center;
             font-weight: 600;
             font-size: 0.8rem;
-            color: #888;
+            color: var(--text-secondary);
             text-transform: uppercase;
             letter-spacing: 0.5px;
             padding: 0 2px;
-            transition: all 0.35s ease;
         }
         .weekdays span {
-            padding: 4px 0;
+            padding: 6px 0;
         }
 
-        /* ── Сетка дней (месячный вид) ── */
+        /* ── Сетка дней (месяц) ── */
         .calendar-grid {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
-            gap: 5px;
+            gap: 6px;
             transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
             opacity: 1;
             transform: translateY(0);
@@ -244,32 +251,26 @@
             animation: fadeInUp 0.35s ease forwards;
         }
         @keyframes fadeInUp {
-            from {
-                opacity: 0;
-                transform: translateY(12px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         .day-cell {
             position: relative;
             aspect-ratio: 1 / 1;
-            border-radius: var(--cell-radius);
+            border-radius: var(--radius-sm);
             cursor: pointer;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            font-weight: 600;
-            font-size: 0.9rem;
+            font-weight: 700;
+            font-size: 0.95rem;
             border: 2px solid transparent;
-            transition: all var(--transition-speed);
+            transition: all var(--transition);
             user-select: none;
-            background: #fafafa;
-            color: #aaa;
+            background: var(--bg-elevated);
+            color: var(--text-secondary);
             min-width: 0;
         }
         .day-cell.work-day {
@@ -283,10 +284,10 @@
             color: var(--rest-text);
         }
         .day-cell.other-month {
-            opacity: var(--other-month-opacity);
+            opacity: 0.3;
         }
         .day-cell.other-month:hover {
-            opacity: 0.7;
+            opacity: 0.6;
         }
         .day-cell.today {
             box-shadow: 0 0 0 3px var(--today-ring);
@@ -294,26 +295,27 @@
             border-color: transparent !important;
         }
         .day-cell:hover {
-            filter: brightness(0.93);
-            transform: scale(1.04);
+            filter: brightness(1.25);
+            transform: scale(1.06);
             z-index: 3;
+            border-color: var(--accent);
         }
         .day-cell:active {
-            transform: scale(0.94);
+            transform: scale(0.92);
             transition: 0.06s;
         }
         .day-num {
-            font-size: 0.85rem;
+            font-size: 0.9rem;
             line-height: 1;
             font-weight: 700;
         }
         .icon {
             font-size: 1.1rem;
             line-height: 1;
-            margin-top: 1px;
+            margin-top: 2px;
         }
 
-        /* ── Годовой вид (сетка мини-календарей) ── */
+        /* ── Годовой вид ── */
         .year-grid {
             display: none;
             grid-template-columns: repeat(4, 1fr);
@@ -335,18 +337,18 @@
         }
 
         .mini-month {
-            background: #fafafa;
-            border-radius: 14px;
+            background: var(--bg-elevated);
+            border-radius: var(--radius-sm);
             padding: 12px 10px 10px;
-            border: 1px solid #eee;
+            border: 1px solid var(--border-color);
             transition: all 0.3s ease;
             cursor: pointer;
             animation: fadeInUp 0.4s ease forwards;
         }
         .mini-month:hover {
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
-            transform: translateY(-3px);
-            border-color: #ddd;
+            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+            transform: translateY(-4px);
+            border-color: var(--accent);
         }
         .mini-month:active {
             transform: scale(0.97);
@@ -357,7 +359,7 @@
             font-weight: 700;
             text-align: center;
             margin-bottom: 8px;
-            color: #444;
+            color: var(--text-primary);
             text-transform: capitalize;
             letter-spacing: 0.2px;
         }
@@ -368,56 +370,57 @@
             text-align: center;
             font-size: 0.55rem;
             font-weight: 700;
-            color: #aaa;
-            margin-bottom: 3px;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
             text-transform: uppercase;
         }
         .mini-grid {
             display: grid;
             grid-template-columns: repeat(7, 1fr);
-            gap: 2px;
+            gap: 3px;
         }
         .mini-cell {
             aspect-ratio: 1 / 1;
-            border-radius: var(--mini-cell-radius);
+            border-radius: 4px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.6rem;
+            font-size: 0.65rem;
             font-weight: 600;
             border: 1px solid transparent;
             transition: all 0.12s ease;
-            background: #f5f5f5;
-            color: #bbb;
+            background: var(--bg-secondary);
+            color: var(--text-muted);
             cursor: pointer;
             position: relative;
             min-width: 0;
             line-height: 1;
         }
         .mini-cell.work-day {
-            background: #fff9c4;
-            border-color: #f9a825;
-            color: #5d4037;
+            background: var(--work-bg);
+            border-color: var(--work-border);
+            color: var(--work-text);
         }
         .mini-cell.rest-day {
-            background: #bbdefb;
-            border-color: #1565c0;
-            color: #0d3b66;
+            background: var(--rest-bg);
+            border-color: var(--rest-border);
+            color: var(--rest-text);
         }
         .mini-cell.other-month {
-            opacity: 0.35;
+            opacity: 0.25;
         }
         .mini-cell.today {
             box-shadow: 0 0 0 2px var(--today-ring);
             z-index: 2;
         }
         .mini-cell:hover {
-            filter: brightness(0.9);
-            transform: scale(1.12);
+            filter: brightness(1.3);
+            transform: scale(1.15);
             z-index: 3;
+            border-color: var(--accent);
         }
         .mini-cell .mini-icon {
-            font-size: 0.55rem;
+            font-size: 0.5rem;
             position: absolute;
             bottom: 0;
             right: 1px;
@@ -427,14 +430,14 @@
         /* ── Статистика ── */
         .stats {
             display: flex;
-            gap: 12px;
+            gap: 14px;
             flex-wrap: wrap;
             justify-content: center;
-            background: #fafafa;
-            border-radius: 14px;
-            padding: 14px 16px;
+            background: var(--bg-elevated);
+            border-radius: var(--radius-sm);
+            padding: 14px 18px;
             font-size: 0.9rem;
-            border: 1px solid #eee;
+            border: 1px solid var(--border-color);
             transition: all 0.35s ease;
         }
         .stat-item {
@@ -442,78 +445,79 @@
             align-items: center;
             gap: 6px;
             font-weight: 600;
-            color: #444;
+            color: var(--text-secondary);
             white-space: nowrap;
         }
         .stat-value {
             font-weight: 700;
             font-size: 1.1rem;
-            color: #222;
-            min-width: 24px;
+            color: var(--text-primary);
+            min-width: 28px;
             text-align: center;
         }
         .stat-item.work .stat-value {
-            color: #e6a800;
+            color: var(--work-text);
         }
         .stat-item.rest .stat-value {
-            color: #1565c0;
+            color: var(--rest-text);
         }
         .stat-item.hours .stat-value {
-            color: #2e7d32;
+            color: #58a6ff;
+        }
+
+        /* ── Годовая статистика ── */
+        .year-stats {
+            display: none;
+            justify-content: center;
+            gap: 24px;
+            flex-wrap: wrap;
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            padding: 8px 0;
+            border-top: 1px solid var(--border-color);
+            padding-top: 16px;
+        }
+        .year-view .year-stats {
+            display: flex;
+        }
+        .year-stats span {
+            color: var(--text-primary);
+            font-weight: 700;
         }
 
         /* ── Кнопка сброса ── */
         .reset-btn {
             align-self: center;
             padding: 10px 28px;
-            border: 2px solid #ddd;
-            border-radius: 25px;
-            background: #fff;
+            border: 1px solid var(--border-color);
+            border-radius: 40px;
+            background: var(--bg-elevated);
             cursor: pointer;
             font-weight: 600;
             font-size: 0.9rem;
-            color: #555;
-            transition: all var(--transition-speed);
+            color: var(--text-secondary);
+            transition: all var(--transition);
             letter-spacing: 0.3px;
             font-family: var(--font);
         }
         .reset-btn:hover {
-            background: #f44336;
-            color: #fff;
-            border-color: #f44336;
-            transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(244, 67, 54, 0.3);
+            background: #3d1a1a;
+            border-color: #f85149;
+            color: #f85149;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 16px rgba(248, 81, 73, 0.25);
         }
         .reset-btn:active {
             transform: scale(0.96);
             transition: 0.06s;
         }
 
-        /* ── Статистика годового вида ── */
-        .year-stats {
-            display: none;
-            justify-content: center;
-            gap: 20px;
-            flex-wrap: wrap;
-            font-weight: 600;
-            font-size: 0.9rem;
-            color: #555;
-            padding: 8px 0;
-            transition: all 0.35s ease;
-        }
-        .year-view .year-stats {
-            display: flex;
-        }
-        .year-stats span {
-            color: #222;
-            font-weight: 700;
-        }
-
         /* ── Адаптив ── */
         @media (max-width: 900px) {
             .year-grid {
                 grid-template-columns: repeat(3, 1fr);
-                gap: 12px;
+                gap: 14px;
             }
             .container.year-view {
                 max-width: 700px;
@@ -530,7 +534,7 @@
             }
             .mini-month {
                 padding: 8px 6px 6px;
-                border-radius: 10px;
+                border-radius: 8px;
             }
             .mini-month-title {
                 font-size: 0.7rem;
@@ -549,16 +553,22 @@
                 padding: 4px 10px;
                 font-size: 0.7rem;
             }
+            .sync-indicator {
+                top: 8px;
+                right: 10px;
+                font-size: 0.7rem;
+                padding: 4px 12px;
+            }
         }
         @media (max-width: 420px) {
             .container {
-                padding: 14px 10px 14px;
-                gap: 10px;
-                border-radius: 14px;
+                padding: 14px 8px 14px;
+                gap: 12px;
+                border-radius: 12px;
             }
             .day-cell {
                 font-size: 0.75rem;
-                border-radius: 7px;
+                border-radius: 6px;
             }
             .day-num {
                 font-size: 0.7rem;
@@ -567,37 +577,33 @@
                 font-size: 0.9rem;
             }
             .nav-btn {
-                width: 32px;
-                height: 32px;
-                font-size: 0.9rem;
+                width: 34px;
+                height: 34px;
+                font-size: 1rem;
             }
             .month-title {
                 font-size: 1rem;
+                min-width: 100px;
             }
             .stats {
-                gap: 8px;
-                font-size: 0.78rem;
+                gap: 6px;
+                font-size: 0.75rem;
                 padding: 10px 12px;
             }
             .stat-value {
-                font-size: 0.95rem;
-            }
-            .sync-indicator {
-                top: 5px;
-                right: 8px;
-                font-size: 0.75rem;
-                padding: 6px 12px;
+                font-size: 0.9rem;
+                min-width: 20px;
             }
             .year-grid {
                 grid-template-columns: repeat(2, 1fr);
-                gap: 8px;
+                gap: 6px;
             }
         }
     </style>
 </head>
 <body>
 
-    <!-- Индикатор синхронизации с Firebase -->
+    <!-- Индикатор синхронизации -->
     <div class="sync-indicator" id="syncIndicator">
         <span class="sync-dot" id="syncDot"></span>
         <span id="syncText">Синхронизация...</span>
@@ -610,7 +616,7 @@
             <button id="yearViewBtn">🗓 Год</button>
         </div>
 
-        <!-- Навигация по месяцам и годам -->
+        <!-- Навигация -->
         <div class="header" id="navHeader">
             <button class="nav-btn double" id="prevYearBtn" title="Предыдущий год">««</button>
             <button class="nav-btn" id="prevMonthBtn" title="Предыдущий месяц">‹</button>
@@ -619,25 +625,25 @@
             <button class="nav-btn double" id="nextYearBtn" title="Следующий год">»»</button>
         </div>
 
-        <!-- Дни недели (месячный вид) -->
+        <!-- Дни недели -->
         <div class="weekdays" id="weekdaysRow">
             <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
         </div>
 
-        <!-- Сетка календаря (месячный вид) -->
+        <!-- Сетка календаря (месяц) -->
         <div class="calendar-grid" id="calendarGrid"></div>
 
-        <!-- Годовой вид (сетка мини-календарей) -->
+        <!-- Годовой вид -->
         <div class="year-grid" id="yearGrid"></div>
 
-        <!-- Статистика годового вида -->
+        <!-- Статистика года -->
         <div class="year-stats" id="yearStats">
-            <div>👧 Рабочих дней в году: <span id="yearWorkDays">0</span></div>
-            <div>👦 Выходных дней в году: <span id="yearRestDays">0</span></div>
-            <div>⏱ Часов в году: <span id="yearWorkHours">0</span></div>
+            <div>👧 Рабочих дней: <span id="yearWorkDays">0</span></div>
+            <div>👦 Выходных: <span id="yearRestDays">0</span></div>
+            <div>⏱ Часов: <span id="yearWorkHours">0</span></div>
         </div>
 
-        <!-- Статистика текущего месяца -->
+        <!-- Статистика месяца -->
         <div class="stats" id="statsPanel">
             <div class="stat-item work">
                 <span>👧 Рабочих:</span>
@@ -658,7 +664,7 @@
         <button class="reset-btn" id="resetBtn">🔄 Сбросить всё</button>
     </div>
 
-    <!-- Firebase SDK -->
+    <!-- Firebase (SDK) -->
     <script type="module">
         import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
         import {
@@ -693,16 +699,16 @@
         const REST = 'rest';
         const FIREBASE_PATH = 'calendar_overrides';
 
-        // Глобальное состояние
+        // Состояние
         let dayStatuses = {};
         let userOverrides = {};
         let initialLoadComplete = false;
         let saveTimeout = null;
         let currentYear;
-        let currentMonth; // 0..11
+        let currentMonth;
         let isYearView = false;
 
-        // DOM-элементы
+        // DOM
         const syncDot = document.getElementById('syncDot');
         const syncText = document.getElementById('syncText');
         const mainContainer = document.getElementById('mainContainer');
@@ -718,43 +724,38 @@
         const prevMonthBtn = document.getElementById('prevMonthBtn');
         const nextMonthBtn = document.getElementById('nextMonthBtn');
 
-        // Вспомогательные функции для дат
+        // ── Вспомогательные функции ──
         function formatDate(date) {
             const y = date.getFullYear();
             const m = String(date.getMonth() + 1).padStart(2, '0');
             const d = String(date.getDate()).padStart(2, '0');
             return `${y}-${m}-${d}`;
         }
-
         function parseDate(str) {
             const [y, m, d] = str.split('-').map(Number);
             return new Date(y, m - 1, d);
         }
-
         function makeDate(year, month, day) {
             return new Date(year, month, day);
         }
 
-        // Индикатор синхронизации
+        // ── Синхронизация ──
         function setSyncStatus(status, text) {
             syncDot.className = 'sync-dot ' + status;
             syncText.textContent = text;
         }
 
-        // Firebase: сохранение и загрузка
         async function saveOverridesToFirebase() {
             if (!initialLoadComplete) return;
             try {
                 setSyncStatus('syncing', 'Сохранение...');
-                const overridesRef = ref(database, FIREBASE_PATH);
-                await set(overridesRef, userOverrides);
+                await set(ref(database, FIREBASE_PATH), userOverrides);
                 setSyncStatus('synced', 'Сохранено');
             } catch (error) {
-                console.error('❌ Ошибка сохранения:', error);
-                setSyncStatus('error', 'Ошибка сохранения');
+                console.error('Ошибка сохранения:', error);
+                setSyncStatus('error', 'Ошибка');
             }
         }
-
         function debouncedSave() {
             if (saveTimeout) clearTimeout(saveTimeout);
             saveTimeout = setTimeout(() => {
@@ -766,23 +767,22 @@
         async function loadOverridesFromFirebase() {
             try {
                 setSyncStatus('syncing', 'Загрузка...');
-                const overridesRef = ref(database, FIREBASE_PATH);
-                const snapshot = await get(overridesRef);
+                const snapshot = await get(ref(database, FIREBASE_PATH));
                 if (snapshot.exists()) {
-                    setSyncStatus('synced', 'Данные загружены');
+                    setSyncStatus('synced', 'Загружено');
                     return snapshot.val();
                 } else {
                     setSyncStatus('synced', 'Нет данных');
                     return {};
                 }
             } catch (error) {
-                console.error('❌ Ошибка загрузки:', error);
-                setSyncStatus('error', 'Ошибка загрузки');
+                console.error('Ошибка загрузки:', error);
+                setSyncStatus('error', 'Ошибка');
                 return {};
             }
         }
 
-        // Базовый цикл 2/2
+        // ── Базовый цикл 2/2 ──
         function computeBaseStatus(dateStr) {
             const start = parseDate(START_DATE_STR);
             const target = parseDate(dateStr);
@@ -826,13 +826,10 @@
                 backCursor.setDate(backCursor.getDate() - 1);
             }
 
-            if (Object.keys(userOverrides).length > 0) {
-                const sorted = Object.keys(userOverrides).sort();
-                for (const dateStr of sorted) {
-                    if (dateStr < BEGIN_RECALC_STR || dateStr > END_RECALC_STR) continue;
-                    dayStatuses[dateStr] = userOverrides[dateStr];
-                    recalculateBothDirections(dateStr);
-                }
+            for (const dateStr of Object.keys(userOverrides)) {
+                if (dateStr < BEGIN_RECALC_STR || dateStr > END_RECALC_STR) continue;
+                dayStatuses[dateStr] = userOverrides[dateStr];
+                recalculateBothDirections(dateStr);
             }
         }
 
@@ -840,7 +837,7 @@
             return dayStatuses.hasOwnProperty(dateStr) ? dayStatuses[dateStr] : computeBaseStatus(dateStr);
         }
 
-        // Двусторонний пересчёт
+        // ── Пересчёт ──
         function recalculateForward(anchorDateStr) {
             const anchorDate = parseDate(anchorDateStr);
             const anchorStatus = dayStatuses[anchorDateStr];
@@ -855,8 +852,7 @@
                 else break;
             }
             let currentStatus = anchorStatus;
-            let daysLeft = runLength >= 2 ? (currentStatus = (currentStatus === WORK) ? REST : WORK, 2) : 2 -
-                runLength;
+            let daysLeft = runLength >= 2 ? (currentStatus = (currentStatus === WORK) ? REST : WORK, 2) : 2 - runLength;
             const cursor = new Date(anchorDate);
             cursor.setDate(cursor.getDate() + 1);
             const endDate = parseDate(END_RECALC_STR);
@@ -883,8 +879,7 @@
                 else break;
             }
             let currentStatus = anchorStatus;
-            let daysLeft = runLength >= 2 ? (currentStatus = (currentStatus === WORK) ? REST : WORK, 2) : 2 -
-                runLength;
+            let daysLeft = runLength >= 2 ? (currentStatus = (currentStatus === WORK) ? REST : WORK, 2) : 2 - runLength;
             const cursor = new Date(anchorDate);
             cursor.setDate(cursor.getDate() - 1);
             const beginDate = parseDate(BEGIN_RECALC_STR);
@@ -902,7 +897,7 @@
             recalculateBackward(anchorDateStr);
         }
 
-        // Обработчик клика по дню
+        // ── Обработчик клика ──
         function handleDayClick(dateStr) {
             const oldStatus = getStatus(dateStr);
             const newStatus = (oldStatus === WORK) ? REST : WORK;
@@ -913,12 +908,10 @@
             debouncedSave();
         }
 
-        // Отрисовка месячного вида
+        // ── Отрисовка ──
         function renderMonthView(year, month) {
-            const monthNames = [
-                'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-                'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
-            ];
+            const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+                'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
             monthTitle.textContent = `${monthNames[month]} ${year}`;
 
             const firstDay = makeDate(year, month, 1);
@@ -945,15 +938,13 @@
                 div.className = 'day-cell ' + cssClass;
                 if (!isCurrentMonth) div.classList.add('other-month');
                 if (isToday) div.classList.add('today');
-                div.innerHTML =
-                    `<span class="day-num">${cellDate.getDate()}</span><span class="icon">${icon}</span>`;
+                div.innerHTML = `<span class="day-num">${cellDate.getDate()}</span><span class="icon">${icon}</span>`;
                 div.addEventListener('click', () => handleDayClick(cellDateStr));
                 calendarGrid.appendChild(div);
             }
 
             // Статистика месяца
-            let workCount = 0,
-                restCount = 0;
+            let workCount = 0, restCount = 0;
             for (let d = 1; d <= daysInMonth; d++) {
                 const status = getStatus(formatDate(makeDate(year, month, d)));
                 if (status === WORK) workCount++;
@@ -964,18 +955,14 @@
             document.getElementById('workHours').textContent = workCount * 12;
         }
 
-        // Отрисовка годового вида
         function renderYearView(year) {
             monthTitle.textContent = `${year}`;
-            const monthNames = [
-                'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-                'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
-            ];
+            const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь',
+                'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
             const todayStr = formatDate(new Date());
 
             yearGrid.innerHTML = '';
-            let totalWorkDays = 0;
-            let totalRestDays = 0;
+            let totalWorkDays = 0, totalRestDays = 0;
 
             for (let m = 0; m < 12; m++) {
                 const miniMonth = document.createElement('div');
@@ -984,25 +971,22 @@
                     currentMonth = m;
                     switchToMonthView();
                 });
-                miniMonth.title = `Нажмите, чтобы открыть ${monthNames[m]} ${year}`;
+                miniMonth.title = `Открыть ${monthNames[m]} ${year}`;
 
-                // Заголовок месяца
                 const titleDiv = document.createElement('div');
                 titleDiv.className = 'mini-month-title';
                 titleDiv.textContent = monthNames[m];
                 miniMonth.appendChild(titleDiv);
 
-                // Дни недели (сокращённые)
                 const miniWeekdays = document.createElement('div');
                 miniWeekdays.className = 'mini-weekdays';
-                ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].forEach(d => {
+                ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach(d => {
                     const span = document.createElement('span');
                     span.textContent = d;
                     miniWeekdays.appendChild(span);
                 });
                 miniMonth.appendChild(miniWeekdays);
 
-                // Сетка дней
                 const miniGrid = document.createElement('div');
                 miniGrid.className = 'mini-grid';
 
@@ -1011,8 +995,7 @@
                 let startOffset = firstDay.getDay() - 1;
                 if (startOffset < 0) startOffset = 6;
 
-                let workCount = 0,
-                    restCount = 0;
+                let workCount = 0, restCount = 0;
 
                 for (let i = 0; i < 42; i++) {
                     const dayOffset = i - startOffset;
@@ -1053,7 +1036,7 @@
             document.getElementById('yearWorkHours').textContent = totalWorkDays * 12;
         }
 
-        // Переключение видов с анимацией
+        // ── Переключение видов ──
         function switchToMonthView() {
             if (!isYearView) return;
             isYearView = false;
@@ -1068,8 +1051,8 @@
             calendarGrid.style.display = 'grid';
             calendarGrid.classList.add('fade-in');
             setTimeout(() => calendarGrid.classList.remove('fade-in'), 400);
-            prevMonthBtn.style.display = '';
-            nextMonthBtn.style.display = '';
+            document.getElementById('prevMonthBtn').style.display = '';
+            document.getElementById('nextMonthBtn').style.display = '';
             renderMonthView(currentYear, currentMonth);
         }
 
@@ -1085,22 +1068,19 @@
             calendarGrid.style.display = 'none';
             yearGrid.style.display = 'grid';
             yearStats.style.display = 'flex';
-            prevMonthBtn.style.display = 'none';
-            nextMonthBtn.style.display = 'none';
+            document.getElementById('prevMonthBtn').style.display = 'none';
+            document.getElementById('nextMonthBtn').style.display = 'none';
             yearGrid.classList.add('fade-in');
             setTimeout(() => yearGrid.classList.remove('fade-in'), 400);
             renderYearView(currentYear);
         }
 
         function renderAll() {
-            if (isYearView) {
-                renderYearView(currentYear);
-            } else {
-                renderMonthView(currentYear, currentMonth);
-            }
+            if (isYearView) renderYearView(currentYear);
+            else renderMonthView(currentYear, currentMonth);
         }
 
-        // Навигация
+        // ── Навигация ──
         function goToPrevMonth() {
             if (isYearView) return;
             calendarGrid.classList.add('fade-out');
@@ -1171,8 +1151,9 @@
             }
         }
 
-        // Сброс
+        // ── Сброс ──
         async function resetAll() {
+            if (!confirm('Удалить все ваши изменения?')) return;
             userOverrides = {};
             rebuildFullStatuses();
             renderAll();
@@ -1185,9 +1166,9 @@
             }
         }
 
-        // Инициализация
+        // ── Инициализация ──
         async function init() {
-            console.log('🚀 Инициализация календаря...');
+            console.log('🚀 Запуск тёмного календаря...');
 
             userOverrides = await loadOverridesFromFirebase();
             rebuildFullStatuses();
@@ -1202,35 +1183,36 @@
             initialLoadComplete = true;
             setSyncStatus('synced', 'Готово');
 
-            // Кнопки навигации
+            // Кнопки
             document.getElementById('prevMonthBtn').addEventListener('click', goToPrevMonth);
             document.getElementById('nextMonthBtn').addEventListener('click', goToNextMonth);
             document.getElementById('prevYearBtn').addEventListener('click', goToPrevYear);
             document.getElementById('nextYearBtn').addEventListener('click', goToNextYear);
-            document.getElementById('resetBtn').addEventListener('click', resetAll);
+            resetBtn.addEventListener('click', resetAll);
 
-            // Переключатели вида
             monthViewBtn.addEventListener('click', switchToMonthView);
             yearViewBtn.addEventListener('click', switchToYearView);
 
             // Клавиатура
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'ArrowLeft') { e.preventDefault();
-                    goToPrevMonth(); } else if (e.key === 'ArrowRight') { e.preventDefault();
-                    goToNextMonth(); } else if (e.key === 'ArrowUp') { e.preventDefault();
-                    goToPrevYear(); } else if (e.key === 'ArrowDown') { e.preventDefault();
+                    goToPrevMonth(); }
+                else if (e.key === 'ArrowRight') { e.preventDefault();
+                    goToNextMonth(); }
+                else if (e.key === 'ArrowUp') { e.preventDefault();
+                    goToPrevYear(); }
+                else if (e.key === 'ArrowDown') { e.preventDefault();
                     goToNextYear(); }
             });
 
-            // Синхронизация Firebase
-            const overridesRef = ref(database, FIREBASE_PATH);
-            onValue(overridesRef, (snapshot) => {
+            // Синхронизация в реальном времени
+            onValue(ref(database, FIREBASE_PATH), (snapshot) => {
                 if (!initialLoadComplete) return;
                 const remoteData = snapshot.exists() ? snapshot.val() : {};
                 const remoteKeys = JSON.stringify(Object.keys(remoteData).sort());
                 const localKeys = JSON.stringify(Object.keys(userOverrides).sort());
                 if (remoteKeys !== localKeys) {
-                    console.log('🌐 Синхронизация из Firebase...');
+                    console.log('🌐 Синхронизация...');
                     userOverrides = remoteData;
                     rebuildFullStatuses();
                     renderAll();
@@ -1238,7 +1220,7 @@
                 }
             });
 
-            console.log('✅ Календарь готов!');
+            console.log('✅ Готово!');
         }
 
         init();
