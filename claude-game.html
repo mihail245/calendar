@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ХАОС — сломай сайт</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap">
+<style>
+/* ===== Дизайн: тёмная неоновая тема, крупные скругления ===== */
+:root{--ink:#f6f3ff;--night:#140b33;--pink:#ff4ecd;--cyan:#29f0ff;--panel:rgba(32,18,78,.78);
+  color-scheme:dark;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);overscroll-behavior:none}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font-family:'Rubik',system-ui,'Segoe UI',Roboto,sans-serif;color:var(--ink);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  /* сетка + неоновые пятна + градиент */
+  background:
+    linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/44px 44px,
+    linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/44px 44px,
+    radial-gradient(55% 45% at 85% 8%,rgba(255,78,205,.28),transparent 70%),
+    radial-gradient(55% 45% at 8% 92%,rgba(41,240,255,.22),transparent 70%),
+    linear-gradient(160deg,#140b33,#2a1260);
+  background-color:var(--night)}
+#bg{position:fixed;inset:0;display:grid;place-content:center;text-align:center;margin:0;
+  font-size:clamp(54px,17vw,190px);line-height:.92;font-weight:800;color:rgba(255,255,255,.06);pointer-events:none}
+canvas{position:relative;display:block;width:100%;height:100%;touch-action:none}
+#ui{position:fixed;z-index:5;left:12px;top:calc(env(safe-area-inset-top,0px) + 12px);max-width:calc(100% - 24px);
+  display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;border-radius:24px;background:var(--panel);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.1)}
+button{font:inherit;font-weight:800;border:0;border-radius:18px;padding:11px 16px;color:var(--night);cursor:pointer;
+  touch-action:manipulation;box-shadow:0 6px 16px rgba(0,0,0,.35);transition:transform .12s}
+button:active{transform:scale(.92)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#chaos{background:var(--pink)}#reset{background:var(--cyan)}
+#mute{background:rgba(255,255,255,.14);color:var(--ink);padding:11px 13px}
+#cnt{font-size:13px;font-weight:500;opacity:.85;padding:0 6px;white-space:nowrap}
+#hint{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);text-align:center;
+  font-size:14px;font-weight:500;opacity:.7;pointer-events:none;transition:opacity .6s}
+body.go #hint{opacity:0}
+</style>
+</head>
+<body>
+<h1 id="bg">СЛОМАЙ<br>САЙТ</h1>
+<canvas id="c"></canvas>
+<div id="ui">
+  <button id="chaos">ХАОС</button>
+  <button id="reset">СБРОС</button>
+  <button id="mute" aria-label="Звук">🔊</button>
+  <span id="cnt">Объектов: 0</span>
+</div>
+<p id="hint">Тяни и бросай. Тап по пустому месту создаёт новый объект.</p>
+
+<!-- Matter.js: готовая 2D-физика (столкновения, трение, отскок, ограничители) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<script>
+(function(){
+'use strict';
+if(!window.Matter){document.body.insertAdjacentHTML('beforeend','<p style="position:fixed;top:45%;width:100%;text-align:center">Не удалось загрузить Matter.js. Проверь интернет.</p>');return;}
+const {Engine,Bodies,Body,Composite,Constraint,Events,Query,Vector}=Matter;
+const $=id=>document.getElementById(id);
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0];
+
+/* ===== 1. Константы и состояние ===== */
+const PAL=['#ff4ecd','#29f0ff','#ffe14a','#9b6bff','#ff8a3d','#4dffb0'];       // конфетные неоновые цвета
+const KINDS=['ball','ball','square','button','letter','letter','tri','hex','glue']; // «веса» типов при появлении
+const WORDS=['ЖМИ','НЕ ЖМИ','ОК','БАХ!','ЕЩЁ','LOL'];
+const LETTERS='АБВГДЖЗКЛМНПРСТУФХЦЧШЭЮЯ!?';
+const INK='#140b33', MAX=90, G=1, DT=1000/60;                                  // лимит объектов держит 60 fps
+const cv=$('c'), ctx=cv.getContext('2d'), cnt=$('cnt');
+const engine=Engine.create(), world=engine.world;
+engine.gravity.y=G; engine.positionIterations=8; engine.velocityIterations=6;
+let W=0,H=0,U=40,walls=[],objs=[],glues=[],parts=[],queue=[],ptrs=new Map();
+let shake=0,tick=0,spawned=0,muted=false,AC=null,lastSnd=0,gTimer=0,shown=-1;
+
+/* ===== 2. Звук: Web Audio, без внешних файлов ===== */
+function unlock(){                                   // браузеры включают звук только после жеста
+  if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C();}
+  if(AC&&AC.state!=='running')AC.resume();
+}
+['pointerdown','pointerup','touchend','click'].forEach(n=>addEventListener(n,unlock,{passive:true}));
+function tone(f,d=.1,type='sine',v=.1,to=f){         // короткий «бип» с плавным сдвигом частоты
+  if(muted||!AC||AC.state!=='running')return;
+  const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;
+  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(to,30),t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);
+  o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02);
+}
+
+/* ===== 3. Размеры и стены ===== */
+function buildWalls(){
+  Composite.remove(world,walls);
+  const t=300,o={isStatic:true,friction:.2,restitution:.55};
+  walls=[
+    Bodies.rectangle(W/2,H+t/2,W+2*t,t,o),           // пол
+    Bodies.rectangle(W/2,-H-t/2,W+2*t,t,o),          // потолок (на экран выше видимой области)
+    Bodies.rectangle(-t/2,0,t,H*6,o),                // левая стена
+    Bodies.rectangle(W+t/2,0,t,H*6,o)                // правая стена
+  ];
+  Composite.add(world,walls);
+}
+function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  W=cv.clientWidth;H=cv.clientHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+  U=Math.max(30,Math.min(52,Math.min(W,H)/11));      // базовый размер объектов под экран
+  buildWalls();
+  for(const b of objs){                              // вернуть объекты, оказавшиеся за границей
+    const p=b.position,x=Math.min(Math.max(p.x,20),W-20),y=Math.min(p.y,H-20);
+    if(x!==p.x||y!==p.y)Body.setPosition(b,{x,y});
+  }
+}
+
+/* ===== 4. Фабрика объектов: 7 типов ===== */
+function make(k,x,y,txt){
+  const s=U*rnd(.95,1.35),o={restitution:.55,friction:.15,frictionAir:.003,density:.0016};
+  let b;
+  if(k==='ball'||k==='glue'){                        // шарик (прыгучий) / липкий шарик
+    b=Bodies.circle(x,y,s*.55,{...o,restitution:k==='ball'?.9:.2,friction:.4});b.fs=s*.9;
+  }else if(k==='square'){                            // скруглённый квадрат
+    b=Bodies.rectangle(x,y,s*1.1,s*1.1,{...o,chamfer:{radius:s*.3}});
+  }else if(k==='button'){                            // кнопка-«пилюля» с надписью
+    const h=s*.8;b=Bodies.rectangle(x,y,s*2.1,h,{...o,chamfer:{radius:h*.45}});b.fs=h*.46;b.txt=pick(WORDS);
+  }else if(k==='letter'){                            // буква
+    b=Bodies.rectangle(x,y,s*.95,s*1.15,{...o,chamfer:{radius:s*.25}});b.fs=s*.8;b.txt=txt||pick(LETTERS);
+  }else if(k==='tri'){                               // треугольник
+    b=Bodies.polygon(x,y,3,s*.72,{...o,chamfer:{radius:s*.12}});
+  }else{                                             // шестиугольник
+    b=Bodies.polygon(x,y,6,s*.6,{...o,chamfer:{radius:s*.14}});
+  }
+  if(k==='glue')b.txt='••';
+  Object.assign(b,{kind:k,color:k==='glue'?'#b6ff3b':pick(PAL),size:s,glue:0,sticky:k==='glue'});
+  Body.setAngle(b,rnd(-.6,.6));Body.setAngularVelocity(b,rnd(-.08,.08));
+  return b;
+}
+function add(k,x,y,t){
+  const b=make(k,x,y,t);Composite.add(world,b);objs.push(b);
+  if(objs.length>MAX)drop(objs[0]);                  // самый старый уходит, чтобы не тормозить
+  return b;
+}
+function unglue(b){                                  // разлепить объект b (или всё, если b не задан)
+  glues=glues.filter(c=>{
+    if(b&&c.bodyA!==b&&c.bodyB!==b)return true;
+    Composite.remove(world,c);c.bodyA.glue--;c.bodyB.glue--;return false;
+  });
+}
+function drop(b){
+  unglue(b);Composite.remove(world,b);objs.splice(objs.indexOf(b),1);
+  ptrs.forEach(st=>{if(st.b===b){if(st.c)Composite.remove(world,st.c);st.c=st.b=null;}});
+}
+
+/* ===== 5. Эффекты и действия ===== */
+function burst(x,y,c,n=14,sp=6){                     // искры
+  for(let i=0;i<n&&parts.length<400;i++){const a=rnd(0,6.283),s=rnd(1,sp);
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-2,l:1,c,r:rnd(2,5)});}
+}
+function shock(x,y,R,k){                             // взрывная волна: расталкивает соседей
+  for(const o of objs){const dx=o.position.x-x,dy=o.position.y-y,d=Math.hypot(dx,dy)||1;
+    if(d<R){const f=k*(1-d/R);Body.setVelocity(o,{x:o.velocity.x+dx/d*f,y:o.velocity.y+dy/d*f});}}
+}
+function poke(b){                                    // клик по объекту: прыжок, цвет, взрыв
+  unglue(b);
+  Body.setVelocity(b,{x:b.velocity.x+rnd(-4,4),y:-rnd(11,16)});Body.setAngularVelocity(b,rnd(-.3,.3));
+  b.color=PAL[(PAL.indexOf(b.color)+1)%PAL.length];
+  shock(b.position.x,b.position.y,U*5,7);burst(b.position.x,b.position.y,b.color,16,7);shake=Math.max(shake,5);
+  tone(440,.14,'square',.08,990);
+}
+function spawn(x,y){                                 // клик по пустому месту: новый объект
+  const b=add(pick(KINDS),x,y);burst(x,y,b.color,12,5);tone(rnd(500,800),.1,'sine',.1,rnd(900,1300));
+}
+function chaos(){                                    // ХАОС: все разлетаются + короткая антигравитация
+  unglue();
+  for(const o of objs){const a=rnd(0,6.283),k=rnd(10,26);
+    Body.setVelocity(o,{x:Math.cos(a)*k,y:Math.sin(a)*k-8});Body.setAngularVelocity(o,rnd(-.4,.4));
+    if(Math.random()<.4)burst(o.position.x,o.position.y,o.color,4,8);}
+  shake=24;engine.gravity.y=-.5;clearTimeout(gTimer);gTimer=setTimeout(()=>{engine.gravity.y=G},650);
+  tone(160,.6,'sawtooth',.14,40);
+}
+function reset(){                                    // СБРОС: чистая сцена и новый «дождь» объектов
+  objs.slice().forEach(drop);parts.length=0;shake=0;spawned=0;
+  engine.gravity.y=G;clearTimeout(gTimer);
+  queue=[...'ХАОС'].map((ch,i)=>({k:'letter',t:ch,x:W/2+(i-1.5)*U*1.6}));
+  for(let i=0;i<20;i++)queue.push({k:pick(KINDS)});
+  tone(660,.12,'triangle',.1,330);
+}
+
+/* ===== 6. Столкновения: звук и липкие шарики ===== */
+Events.on(engine,'collisionStart',e=>{
+  const now=performance.now();
+  for(const p of e.pairs){
+    const a=p.bodyA,b=p.bodyB,v=Vector.magnitude(Vector.sub(a.velocity,b.velocity));
+    if(v>2.5&&now-lastSnd>40){lastSnd=now;tone(300+12000/((a.isStatic?b:a).size||40),.07,'triangle',Math.min(.15,.02+v*.01));}
+    const s=a.sticky?a:b.sticky?b:null,o=s===a?b:a;
+    if(s&&!o.isStatic&&s.glue<2&&o.glue<3&&!glues.some(c=>(c.bodyA===s&&c.bodyB===o)||(c.bodyA===o&&c.bodyB===s))){
+      const pt=(p.collision.supports||[]).find(Boolean)||s.position;      // точка контакта
+      const c=Constraint.create({bodyA:s,bodyB:o,pointA:Vector.sub(pt,s.position),pointB:Vector.sub(pt,o.position),stiffness:.6,length:0});
+      Composite.add(world,c);glues.push(c);s.glue++;o.glue++;
+    }
+  }
+});
+
+/* ===== 7. Ввод: мышь и тач (Pointer Events) ===== */
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+cv.addEventListener('pointerdown',e=>{
+  if(e.button>0)return;e.preventDefault();cv.setPointerCapture(e.pointerId);
+  document.body.classList.add('go');
+  const p=pos(e),hit=Query.point(objs,p),b=hit[hit.length-1]||null;     // верхний объект под пальцем
+  const st={x0:p.x,y0:p.y,t0:performance.now(),moved:0,b,c:null};
+  if(b){                                                                 // «пружинка» тянет объект за курсором
+    st.c=Constraint.create({pointA:p,bodyB:b,pointB:Vector.sub(p,b.position),stiffness:.2,damping:.1,length:0});
+    Composite.add(world,st.c);
+  }
+  ptrs.set(e.pointerId,st);
+});
+cv.addEventListener('pointermove',e=>{
+  const st=ptrs.get(e.pointerId);if(!st)return;
+  const p=pos(e);st.moved=Math.max(st.moved,Math.hypot(p.x-st.x0,p.y-st.y0));
+  if(st.c)st.c.pointA=p;
+});
+function release(e){                                 // отпустили: объект летит по инерции, короткий тап = клик
+  const st=ptrs.get(e.pointerId);if(!st)return;ptrs.delete(e.pointerId);
+  if(st.c)Composite.remove(world,st.c);
+  if(e.type==='pointerup'&&st.moved<10&&performance.now()-st.t0<400){if(st.b)poke(st.b);else spawn(st.x0,st.y0);}
+}
+cv.addEventListener('pointerup',release);cv.addEventListener('pointercancel',release);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+$('chaos').onclick=chaos;$('reset').onclick=reset;
+$('mute').onclick=e=>{muted=!muted;e.currentTarget.textContent=muted?'🔇':'🔊';};
+
+/* ===== 8. Шаг симуляции ===== */
+function step(){
+  if(queue.length&&++tick%4===0){                    // объекты сыплются сверху по одному
+    const q=queue.shift(),x=q.x!==undefined?q.x:U*1.5+((spawned++*.618034)%1)*(W-U*3);
+    add(q.k,x,-U*1.5,q.t);
+  }
+  Engine.update(engine,DT);
+  for(const b of objs){                              // ограничение скорости против «туннелирования»
+    const sp=Vector.magnitude(b.velocity);
+    if(sp>40)Body.setVelocity(b,Vector.mult(b.velocity,40/sp));
+    const p=b.position;
+    if(p.y>H+200||p.x<-200||p.x>W+200){Body.setPosition(b,{x:W/2,y:-U});Body.setVelocity(b,{x:0,y:0});}
+  }
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.22;p.l-=.028;if(p.l<=0)parts.splice(i,1);}
+  shake*=.88;
+}
+
+/* ===== 9. Отрисовка ===== */
+function drawBody(b){
+  const {x,y}=b.position,c=b.color,r=b.circleRadius;
+  ctx.beginPath();
+  if(r)ctx.arc(x,y,r,0,6.283);
+  else{const v=b.vertices;ctx.moveTo(v[0].x,v[0].y);for(let i=1;i<v.length;i++)ctx.lineTo(v[i].x,v[i].y);ctx.closePath();}
+  ctx.lineJoin='round';
+  ctx.globalAlpha=.22;ctx.strokeStyle=c;ctx.lineWidth=13;ctx.stroke();           // неоновое свечение
+  ctx.globalAlpha=1;ctx.fillStyle=c;ctx.fill();
+  ctx.lineWidth=3;ctx.strokeStyle='rgba(255,255,255,.55)';ctx.stroke();           // светлый кант
+  ctx.save();ctx.translate(x,y);ctx.rotate(b.angle);
+  if(r){ctx.fillStyle='rgba(255,255,255,.6)';ctx.beginPath();ctx.arc(-r*.4,-r*.4,r*.2,0,6.283);ctx.fill();} // блик показывает вращение
+  if(b.txt){ctx.fillStyle=INK;ctx.font='800 '+b.fs+'px Rubik,system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.txt,0,b.fs*.05);}
+  ctx.restore();
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  ctx.save();
+  if(shake>.5)ctx.translate(rnd(-shake,shake),rnd(-shake,shake));                 // тряска экрана
+  for(const b of objs)drawBody(b);
+  for(const p of parts){ctx.globalAlpha=p.l;ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r*p.l+.5,0,6.283);ctx.fill();}
+  ctx.globalAlpha=1;ctx.restore();
+  if(shown!==objs.length){shown=objs.length;cnt.textContent='Объектов: '+shown;}
+}
+
+/* ===== 10. Главный цикл: фиксированный шаг 60 Гц ===== */
+let last=performance.now(),acc=0;
+function frame(now){
+  acc+=Math.min(now-last,100);last=now;
+  while(acc>=DT){step();acc-=DT;}
+  draw();requestAnimationFrame(frame);
+}
+resize();addEventListener('resize',resize);reset();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
