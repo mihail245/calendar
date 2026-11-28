@@ -13,8 +13,6 @@
     color: #fff;
     overflow: hidden;
   }
-
-  /* ---------- ЗВЁЗДНЫЙ ФОН ---------- */
   .stars {
     position: fixed; inset: 0;
     background-image:
@@ -31,16 +29,15 @@
     from { opacity: 0.5; }
     to   { opacity: 1; }
   }
-
-  /* ---------- ЭКРАН ВЫБОРА ---------- */
   .screen {
     position: fixed; inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: 24px 20px;
     z-index: 10;
+    overflow-y: auto;
     transition: opacity 0.4s, transform 0.4s;
   }
   .screen.hidden {
@@ -48,9 +45,8 @@
     transform: scale(0.95);
     pointer-events: none;
   }
-
   .title {
-    font-size: clamp(28px, 6vw, 52px);
+    font-size: clamp(26px, 5.5vw, 46px);
     font-weight: 900;
     letter-spacing: 2px;
     background: linear-gradient(135deg, #ff2d95, #ff7a00, #ffd400, #00e0ff, #5b5bff);
@@ -58,30 +54,28 @@
     background-clip: text;
     -webkit-text-fill-color: transparent;
     text-align: center;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     filter: drop-shadow(0 0 20px rgba(255,45,149,0.4));
   }
   .subtitle {
-    font-size: clamp(13px, 2.5vw, 16px);
+    font-size: clamp(12px, 2.3vw, 15px);
     color: rgba(255,255,255,0.5);
-    margin-bottom: 40px;
+    margin-bottom: 32px;
     text-align: center;
   }
-
-  /* ---------- КАРТОЧКИ МОДЕЛЕЙ ---------- */
   .cards {
     display: flex;
     flex-wrap: wrap;
-    gap: 20px;
+    gap: 16px;
     justify-content: center;
-    max-width: 900px;
+    max-width: 1120px;
+    width: 100%;
   }
-
   .card {
     position: relative;
-    width: 260px;
-    padding: 26px 22px;
-    border-radius: 20px;
+    width: 200px;
+    padding: 22px 18px;
+    border-radius: 18px;
     background: rgba(20, 22, 40, 0.6);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -95,7 +89,7 @@
     content: '';
     position: absolute;
     inset: -1px;
-    border-radius: 20px;
+    border-radius: 18px;
     padding: 1px;
     background: linear-gradient(135deg, var(--glow, #00e0ff), transparent 60%);
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
@@ -105,51 +99,52 @@
     transition: opacity 0.25s;
   }
   .card:hover {
-    transform: translateY(-6px) scale(1.02);
+    transform: translateY(-6px) scale(1.03);
     box-shadow: 0 20px 50px rgba(0,0,0,0.5), 0 0 40px var(--glow, rgba(0,224,255,0.3));
     border-color: transparent;
   }
   .card:hover::before { opacity: 1; }
   .card:active { transform: translateY(-2px) scale(0.99); }
-
-  .card-gemini { --glow: #5b5bff; }
-  .card-qwen   { --glow: #ff2d95; }
-
+  .card-gemini   { --glow: #5b5bff; }
+  .card-qwen     { --glow: #ff2d95; }
+  .card-chatgpt  { --glow: #10a37f; }
+  .card-claude   { --glow: #d97757; }
+  .card-deepseek { --glow: #4a90e2; }
   .card-icon {
-    font-size: 48px;
-    margin-bottom: 14px;
+    font-size: 38px;
+    margin-bottom: 12px;
     display: block;
     filter: drop-shadow(0 0 12px var(--glow));
   }
   .card-name {
-    font-size: 22px;
+    font-size: 18px;
     font-weight: 800;
     letter-spacing: 1px;
     margin-bottom: 8px;
   }
-  .card-gemini .card-name { color: #7a8bff; }
-  .card-qwen .card-name   { color: #ff5db1; }
-
+  .card-gemini   .card-name { color: #7a8bff; }
+  .card-qwen     .card-name { color: #ff5db1; }
+  .card-chatgpt  .card-name { color: #10d68f; }
+  .card-claude   .card-name { color: #e8926e; }
+  .card-deepseek .card-name { color: #6aa7ff; }
   .card-desc {
-    font-size: 13px;
+    font-size: 11.5px;
     color: rgba(255,255,255,0.55);
-    line-height: 1.5;
-    margin-bottom: 18px;
+    line-height: 1.45;
+    margin-bottom: 14px;
+    min-height: 48px;
   }
-
   .card-play {
     display: inline-block;
-    padding: 10px 24px;
-    border-radius: 12px;
-    font-size: 14px;
+    padding: 8px 18px;
+    border-radius: 10px;
+    font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.5px;
     background: linear-gradient(135deg, var(--glow), rgba(255,255,255,0.2));
     color: #fff;
-    box-shadow: 0 4px 16px var(--glow);
+    box-shadow: 0 4px 14px var(--glow);
   }
-
-  /* ---------- ИФРЕЙМ ИГРЫ ---------- */
   .game-frame {
     position: fixed; inset: 0;
     width: 100%; height: 100%;
@@ -159,8 +154,6 @@
     background: #0b0d1a;
   }
   .game-frame.active { display: block; }
-
-  /* ---------- КНОПКА НАЗАД ---------- */
   .back-btn {
     position: fixed;
     top: 16px; left: 16px;
@@ -182,60 +175,81 @@
     border-color: #ff2d95;
   }
   .back-btn.active { display: block; }
-
+  @media (max-width: 900px) {
+    .card { width: 44%; max-width: 240px; }
+  }
   @media (max-width: 600px) {
-    .cards { gap: 14px; }
-    .card { width: 90vw; max-width: 340px; padding: 20px 18px; }
-    .card-icon { font-size: 40px; }
-    .card-name { font-size: 20px; }
+    .cards { gap: 12px; }
+    .card { width: 90vw; max-width: 340px; padding: 18px 16px; }
+    .card-icon { font-size: 34px; }
+    .card-name { font-size: 17px; }
+    .card-desc { min-height: auto; }
   }
 </style>
 </head>
 <body>
 
-<!-- Звёздный фон -->
 <div class="stars"></div>
 
-<!-- Кнопка "Назад" -->
 <button class="back-btn" id="backBtn">← Назад к выбору</button>
 
-<!-- ЭКРАН ВЫБОРА -->
 <div class="screen" id="startScreen">
   <div class="title">ВЫБЕРИ МОДЕЛЬ</div>
   <div class="subtitle">Каждая модель создала свою физическую песочницу</div>
 
   <div class="cards">
-    <!-- Карточка Gemini -->
     <div class="card card-gemini" data-game="gemini">
       <span class="card-icon">✨</span>
       <div class="card-name">GEMINI</div>
-      <div class="card-desc">Неоновая физика с Matter.js: кнопки, слаймы, бомбы и прыгучие шарики</div>
+      <div class="card-desc">Matter.js: слаймы, бомбы, прыгучие шарики</div>
       <div class="card-play">▶ ИГРАТЬ</div>
     </div>
 
-    <!-- Карточка Qwen -->
     <div class="card card-qwen" data-game="qwen">
       <span class="card-icon">💥</span>
       <div class="card-name">QWEN</div>
-      <div class="card-desc">Собственный физический движок: буквы, квадраты, кнопки и взрывы</div>
+      <div class="card-desc">Свой движок: буквы, квадраты, взрывы</div>
+      <div class="card-play">▶ ИГРАТЬ</div>
+    </div>
+
+    <div class="card card-chatgpt" data-game="chatgpt">
+      <span class="card-icon">🧪</span>
+      <div class="card-name">CHATGPT</div>
+      <div class="card-desc">CHAOS LAB: звёзды, частицы, счётчик столкновений</div>
+      <div class="card-play">▶ ИГРАТЬ</div>
+    </div>
+
+    <div class="card card-claude" data-game="claude">
+      <span class="card-icon">🎭</span>
+      <div class="card-name">CLAUDE</div>
+      <div class="card-desc">Плавная физика Верле: тёплые тона и мягкие формы</div>
+      <div class="card-play">▶ ИГРАТЬ</div>
+    </div>
+
+    <div class="card card-deepseek" data-game="deepseek">
+      <span class="card-icon">🌊</span>
+      <div class="card-name">DEEPSEEK</div>
+      <div class="card-desc">Глубокий космос: волны, магнитные поля и импульсы</div>
       <div class="card-play">▶ ИГРАТЬ</div>
     </div>
   </div>
 </div>
 
-<!-- ИФРЕЙМЫ ИГР -->
-<iframe class="game-frame" id="frame-gemini" src="gemini-game.html"></iframe>
-<iframe class="game-frame" id="frame-qwen"   src="qwen-game.html"></iframe>
+<iframe class="game-frame" id="frame-gemini"   src="gemini-game.html"></iframe>
+<iframe class="game-frame" id="frame-qwen"     src="qwen-game.html"></iframe>
+<iframe class="game-frame" id="frame-chatgpt"  src="chatgpt-game.html"></iframe>
+<iframe class="game-frame" id="frame-claude"   src="claude-game.html"></iframe>
+<iframe class="game-frame" id="frame-deepseek" src="deepseek-game.html"></iframe>
 
 <script>
-/* =========================================================
-   ПЕРЕКЛЮЧЕНИЕ МЕЖДУ ВЫБОРОМ И ИГРОЙ
-   ========================================================= */
 const startScreen = document.getElementById('startScreen');
 const backBtn = document.getElementById('backBtn');
 const frames = {
-  gemini: document.getElementById('frame-gemini'),
-  qwen:   document.getElementById('frame-qwen')
+  gemini:   document.getElementById('frame-gemini'),
+  qwen:     document.getElementById('frame-qwen'),
+  chatgpt:  document.getElementById('frame-chatgpt'),
+  claude:   document.getElementById('frame-claude'),
+  deepseek: document.getElementById('frame-deepseek')
 };
 
 document.querySelectorAll('.card').forEach(card => {
