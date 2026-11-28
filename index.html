@@ -1,1229 +1,926 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>График 2/2 — Тёмный календарь</title>
-    <style>
-        /* ──────────── Глобальные переменные ──────────── */
-        :root {
-            --bg-primary: #0d1117;
-            --bg-secondary: #161b22;
-            --bg-card: #1c2128;
-            --bg-elevated: #21262d;
-            --bg-hover: #30363d;
-            --text-primary: #f0f6fc;
-            --text-secondary: #8b949e;
-            --text-muted: #484f58;
-            --border-color: #30363d;
-            --shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Сломай Сайт — Физическая Песочница</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <style>
+    :root {
+      --bg-color: #0b0d17;
+      --grid-color: rgba(255, 255, 255, 0.04);
+      --panel-bg: rgba(20, 24, 42, 0.78);
+      --border-glow: rgba(120, 140, 255, 0.28);
+      --text-main: #f4f6ff;
+      --accent-pink: #ff2e93;
+      --accent-cyan: #00f0ff;
+      --accent-lime: #a6ff00;
+      --accent-amber: #ffaa00;
+    }
 
-            --work-bg: #1b3a2a;
-            --work-border: #2ea043;
-            --work-text: #7ee787;
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
 
-            --rest-bg: #3d1a1a;
-            --rest-border: #da3633;
-            --rest-text: #ff7b72;
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-color);
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(45, 55, 120, 0.25) 0%, transparent 70%),
+        linear-gradient(var(--grid-color) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+      font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+    }
 
-            --accent: #6c63ff;
-            --accent-hover: #5a52e0;
-            --today-ring: #6c63ff;
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
 
-            --radius: 14px;
-            --radius-sm: 8px;
-            --transition: 0.2s ease;
-            --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
-        }
+    canvas:active {
+      cursor: grabbing;
+    }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+    /* ================= ВКЛАДКИ ================= */
+    .tabs-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: center;
+      padding: 12px;
+      background: rgba(11, 13, 23, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-glow);
+    }
 
-        body {
-            font-family: var(--font);
-            background: var(--bg-primary);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            color: var(--text-primary);
-            transition: background 0.3s ease;
-        }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      background: var(--panel-bg);
+      padding: 6px;
+      border-radius: 16px;
+      border: 1px solid var(--border-glow);
+    }
 
-        /* ── Индикатор синхронизации ── */
-        .sync-indicator {
-            position: fixed;
-            top: 16px;
-            right: 20px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            background: var(--bg-secondary);
-            padding: 8px 18px;
-            border-radius: 40px;
-            box-shadow: var(--shadow);
-            font-size: 0.85rem;
-            font-weight: 600;
-            z-index: 100;
-            user-select: none;
-            border: 1px solid var(--border-color);
-            color: var(--text-secondary);
-        }
-        .sync-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background: #484f58;
-            transition: background 0.3s;
-        }
-        .sync-dot.synced {
-            background: #3fb950;
-            box-shadow: 0 0 10px rgba(63, 185, 80, 0.5);
-        }
-        .sync-dot.syncing {
-            background: #d29922;
-            animation: pulse 0.8s infinite;
-        }
-        .sync-dot.error {
-            background: #f85149;
-        }
-        @keyframes pulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.4; transform: scale(0.9); }
-        }
+    .tab-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: transparent;
+      color: #a8b2d1;
+    }
 
-        /* ── Основной контейнер ── */
-        .container {
-            background: var(--bg-card);
-            border-radius: var(--radius);
-            box-shadow: var(--shadow);
-            padding: 24px 20px 20px;
-            max-width: 520px;
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            gap: 18px;
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-            border: 1px solid var(--border-color);
-            position: relative;
-            overflow: hidden;
-        }
-        .container.year-view {
-            max-width: 1100px;
-            gap: 22px;
-            padding: 28px 24px 24px;
-        }
+    .tab-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
 
-        /* ── Переключатель вида ── */
-        .view-toggle {
-            position: absolute;
-            top: 14px;
-            left: 18px;
-            display: flex;
-            gap: 4px;
-            background: var(--bg-elevated);
-            border-radius: 30px;
-            padding: 4px;
-            z-index: 10;
-            border: 1px solid var(--border-color);
-        }
-        .view-toggle button {
-            padding: 6px 16px;
-            border: none;
-            border-radius: 30px;
-            background: transparent;
-            cursor: pointer;
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: var(--text-secondary);
-            transition: all 0.25s ease;
-            font-family: var(--font);
-            white-space: nowrap;
-        }
-        .view-toggle button.active {
-            background: var(--accent);
-            color: #fff;
-            box-shadow: 0 0 12px rgba(108, 99, 255, 0.3);
-        }
-        .view-toggle button:hover:not(.active) {
-            color: var(--text-primary);
-            background: var(--bg-hover);
-        }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #00c6ff, #0072ff);
+      color: #fff;
+      box-shadow: 0 0 16px rgba(0, 198, 255, 0.4);
+    }
 
-        /* ── Шапка с навигацией ── */
-        .header {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            user-select: none;
-            margin-top: 8px;
-        }
-        .year-view .header {
-            gap: 14px;
-        }
+    /* ================= ПАНЕЛЬ УПРАВЛЕНИЯ (HUD) ================= */
+    .hud {
+      position: fixed;
+      top: 80px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glow);
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
 
-        .nav-btn {
-            width: 40px;
-            height: 40px;
-            border: 1px solid var(--border-color);
-            border-radius: 50%;
-            background: var(--bg-elevated);
-            cursor: pointer;
-            font-size: 1.2rem;
-            color: var(--text-secondary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all var(--transition);
-            flex-shrink: 0;
-            line-height: 1;
-        }
-        .nav-btn:hover {
-            background: var(--bg-hover);
-            color: var(--text-primary);
-            border-color: var(--accent);
-            transform: scale(1.05);
-        }
-        .nav-btn:active {
-            transform: scale(0.92);
-            transition: 0.06s;
-        }
-        .nav-btn.double {
-            font-weight: 700;
-            letter-spacing: -1px;
-            font-size: 1rem;
-        }
+    .counter {
+      font-size: 13px;
+      font-weight: 600;
+      color: #a8b2d1;
+      padding: 0 8px;
+      letter-spacing: 0.4px;
+    }
 
-        .month-title {
-            font-size: 1.4rem;
-            font-weight: 700;
-            text-align: center;
-            color: var(--text-primary);
-            min-width: 150px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            letter-spacing: 0.3px;
-            transition: all 0.35s ease;
-        }
-        .year-view .month-title {
-            font-size: 1.8rem;
-            min-width: 100px;
-        }
+    .counter span {
+      color: var(--accent-cyan);
+      font-weight: 800;
+      font-size: 15px;
+    }
 
-        /* ── Дни недели ── */
-        .weekdays {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 4px;
-            text-align: center;
-            font-weight: 600;
-            font-size: 0.8rem;
-            color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            padding: 0 2px;
-        }
-        .weekdays span {
-            padding: 6px 0;
-        }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 9px 15px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
 
-        /* ── Сетка дней (месяц) ── */
-        .calendar-grid {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 6px;
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-            opacity: 1;
-            transform: translateY(0);
-        }
-        .calendar-grid.fade-out {
-            opacity: 0;
-            transform: translateY(10px);
-            transition: all 0.25s ease;
-        }
-        .calendar-grid.fade-in {
-            animation: fadeInUp 0.35s ease forwards;
-        }
-        @keyframes fadeInUp {
-            from { opacity: 0; transform: translateY(12px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
+    .btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.1);
+    }
 
-        .day-cell {
-            position: relative;
-            aspect-ratio: 1 / 1;
-            border-radius: var(--radius-sm);
-            cursor: pointer;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            font-weight: 700;
-            font-size: 0.95rem;
-            border: 2px solid transparent;
-            transition: all var(--transition);
-            user-select: none;
-            background: var(--bg-elevated);
-            color: var(--text-secondary);
-            min-width: 0;
-        }
-        .day-cell.work-day {
-            background: var(--work-bg);
-            border-color: var(--work-border);
-            color: var(--work-text);
-        }
-        .day-cell.rest-day {
-            background: var(--rest-bg);
-            border-color: var(--rest-border);
-            color: var(--rest-text);
-        }
-        .day-cell.other-month {
-            opacity: 0.3;
-        }
-        .day-cell.other-month:hover {
-            opacity: 0.6;
-        }
-        .day-cell.today {
-            box-shadow: 0 0 0 3px var(--today-ring);
-            z-index: 2;
-            border-color: transparent !important;
-        }
-        .day-cell:hover {
-            filter: brightness(1.25);
-            transform: scale(1.06);
-            z-index: 3;
-            border-color: var(--accent);
-        }
-        .day-cell:active {
-            transform: scale(0.92);
-            transition: 0.06s;
-        }
-        .day-num {
-            font-size: 0.9rem;
-            line-height: 1;
-            font-weight: 700;
-        }
-        .icon {
-            font-size: 1.1rem;
-            line-height: 1;
-            margin-top: 2px;
-        }
+    .btn:active {
+      transform: scale(0.94);
+    }
 
-        /* ── Годовой вид ── */
-        .year-grid {
-            display: none;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 18px;
-            opacity: 0;
-            transform: translateY(10px);
-            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .year-view .year-grid {
-            display: grid;
-            opacity: 1;
-            transform: translateY(0);
-        }
-        .year-view .calendar-grid,
-        .year-view .weekdays,
-        .year-view .stats,
-        .year-view .reset-btn {
-            display: none;
-        }
+    .btn-chaos {
+      background: linear-gradient(135deg, #ff2e93, #ff6b00);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(255, 46, 147, 0.45);
+    }
 
-        .mini-month {
-            background: var(--bg-elevated);
-            border-radius: var(--radius-sm);
-            padding: 12px 10px 10px;
-            border: 1px solid var(--border-color);
-            transition: all 0.3s ease;
-            cursor: pointer;
-            animation: fadeInUp 0.4s ease forwards;
-        }
-        .mini-month:hover {
-            box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-            transform: translateY(-4px);
-            border-color: var(--accent);
-        }
-        .mini-month:active {
-            transform: scale(0.97);
-            transition: 0.08s;
-        }
-        .mini-month-title {
-            font-size: 0.85rem;
-            font-weight: 700;
-            text-align: center;
-            margin-bottom: 8px;
-            color: var(--text-primary);
-            text-transform: capitalize;
-            letter-spacing: 0.2px;
-        }
-        .mini-weekdays {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 1px;
-            text-align: center;
-            font-size: 0.55rem;
-            font-weight: 700;
-            color: var(--text-secondary);
-            margin-bottom: 4px;
-            text-transform: uppercase;
-        }
-        .mini-grid {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 3px;
-        }
-        .mini-cell {
-            aspect-ratio: 1 / 1;
-            border-radius: 4px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.65rem;
-            font-weight: 600;
-            border: 1px solid transparent;
-            transition: all 0.12s ease;
-            background: var(--bg-secondary);
-            color: var(--text-muted);
-            cursor: pointer;
-            position: relative;
-            min-width: 0;
-            line-height: 1;
-        }
-        .mini-cell.work-day {
-            background: var(--work-bg);
-            border-color: var(--work-border);
-            color: var(--work-text);
-        }
-        .mini-cell.rest-day {
-            background: var(--rest-bg);
-            border-color: var(--rest-border);
-            color: var(--rest-text);
-        }
-        .mini-cell.other-month {
-            opacity: 0.25;
-        }
-        .mini-cell.today {
-            box-shadow: 0 0 0 2px var(--today-ring);
-            z-index: 2;
-        }
-        .mini-cell:hover {
-            filter: brightness(1.3);
-            transform: scale(1.15);
-            z-index: 3;
-            border-color: var(--accent);
-        }
-        .mini-cell .mini-icon {
-            font-size: 0.5rem;
-            position: absolute;
-            bottom: 0;
-            right: 1px;
-            line-height: 1;
-        }
+    .btn-spawn {
+      background: linear-gradient(135deg, #00c6ff, #0072ff);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(0, 198, 255, 0.35);
+    }
 
-        /* ── Статистика ── */
-        .stats {
-            display: flex;
-            gap: 14px;
-            flex-wrap: wrap;
-            justify-content: center;
-            background: var(--bg-elevated);
-            border-radius: var(--radius-sm);
-            padding: 14px 18px;
-            font-size: 0.9rem;
-            border: 1px solid var(--border-color);
-            transition: all 0.35s ease;
-        }
-        .stat-item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-weight: 600;
-            color: var(--text-secondary);
-            white-space: nowrap;
-        }
-        .stat-value {
-            font-weight: 700;
-            font-size: 1.1rem;
-            color: var(--text-primary);
-            min-width: 28px;
-            text-align: center;
-        }
-        .stat-item.work .stat-value {
-            color: var(--work-text);
-        }
-        .stat-item.rest .stat-value {
-            color: var(--rest-text);
-        }
-        .stat-item.hours .stat-value {
-            color: #58a6ff;
-        }
+    .btn-reset {
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
 
-        /* ── Годовая статистика ── */
-        .year-stats {
-            display: none;
-            justify-content: center;
-            gap: 24px;
-            flex-wrap: wrap;
-            font-weight: 600;
-            font-size: 0.95rem;
-            color: var(--text-secondary);
-            padding: 8px 0;
-            border-top: 1px solid var(--border-color);
-            padding-top: 16px;
-        }
-        .year-view .year-stats {
-            display: flex;
-        }
-        .year-stats span {
-            color: var(--text-primary);
-            font-weight: 700;
-        }
+    .btn-sound {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      padding: 9px 11px;
+    }
 
-        /* ── Кнопка сброса ── */
-        .reset-btn {
-            align-self: center;
-            padding: 10px 28px;
-            border: 1px solid var(--border-color);
-            border-radius: 40px;
-            background: var(--bg-elevated);
-            cursor: pointer;
-            font-weight: 600;
-            font-size: 0.9rem;
-            color: var(--text-secondary);
-            transition: all var(--transition);
-            letter-spacing: 0.3px;
-            font-family: var(--font);
-        }
-        .reset-btn:hover {
-            background: #3d1a1a;
-            border-color: #f85149;
-            color: #f85149;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 16px rgba(248, 81, 73, 0.25);
-        }
-        .reset-btn:active {
-            transform: scale(0.96);
-            transition: 0.06s;
-        }
+    .hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: rgba(200, 210, 255, 0.45);
+      pointer-events: none;
+      text-align: center;
+      width: 90%;
+    }
 
-        /* ── Адаптив ── */
-        @media (max-width: 900px) {
-            .year-grid {
-                grid-template-columns: repeat(3, 1fr);
-                gap: 14px;
-            }
-            .container.year-view {
-                max-width: 700px;
-            }
-        }
-        @media (max-width: 600px) {
-            .year-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 10px;
-            }
-            .container.year-view {
-                max-width: 100%;
-                padding: 16px 10px 14px;
-            }
-            .mini-month {
-                padding: 8px 6px 6px;
-                border-radius: 8px;
-            }
-            .mini-month-title {
-                font-size: 0.7rem;
-            }
-            .mini-cell {
-                font-size: 0.5rem;
-            }
-            .mini-weekdays {
-                font-size: 0.45rem;
-            }
-            .view-toggle {
-                top: 8px;
-                left: 8px;
-            }
-            .view-toggle button {
-                padding: 4px 10px;
-                font-size: 0.7rem;
-            }
-            .sync-indicator {
-                top: 8px;
-                right: 10px;
-                font-size: 0.7rem;
-                padding: 4px 12px;
-            }
-        }
-        @media (max-width: 420px) {
-            .container {
-                padding: 14px 8px 14px;
-                gap: 12px;
-                border-radius: 12px;
-            }
-            .day-cell {
-                font-size: 0.75rem;
-                border-radius: 6px;
-            }
-            .day-num {
-                font-size: 0.7rem;
-            }
-            .icon {
-                font-size: 0.9rem;
-            }
-            .nav-btn {
-                width: 34px;
-                height: 34px;
-                font-size: 1rem;
-            }
-            .month-title {
-                font-size: 1rem;
-                min-width: 100px;
-            }
-            .stats {
-                gap: 6px;
-                font-size: 0.75rem;
-                padding: 10px 12px;
-            }
-            .stat-value {
-                font-size: 0.9rem;
-                min-width: 20px;
-            }
-            .year-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 6px;
-            }
-        }
-    </style>
+    /* ================= КОНТЕНТ ВКЛАДОК ================= */
+    .tab-content {
+      display: none;
+      position: fixed;
+      top: 64px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Стили для вкладки Gemini */
+    .gemini-container {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-color);
+    }
+
+    .gemini-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #fff;
+    }
+
+    /* Стили для песочницы */
+    .sandbox-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    @media (max-width: 600px) {
+      .hud {
+        top: 76px;
+        right: 10px;
+        left: 10px;
+        justify-content: space-between;
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .btn {
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      .counter {
+        font-size: 12px;
+        padding: 0 4px;
+      }
+      .tab-btn {
+        padding: 8px 14px;
+        font-size: 13px;
+      }
+    }
+  </style>
 </head>
 <body>
 
-    <!-- Индикатор синхронизации -->
-    <div class="sync-indicator" id="syncIndicator">
-        <span class="sync-dot" id="syncDot"></span>
-        <span id="syncText">Синхронизация...</span>
+  <!-- Вкладки -->
+  <div class="tabs-container">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="sandbox">🔨 Песочница</button>
+      <button class="tab-btn" data-tab="gemini">✨ Gemini</button>
     </div>
+  </div>
 
-    <div class="container" id="mainContainer">
-        <!-- Переключатель вида -->
-        <div class="view-toggle" id="viewToggle">
-            <button id="monthViewBtn" class="active">📅 Месяц</button>
-            <button id="yearViewBtn">🗓 Год</button>
-        </div>
-
-        <!-- Навигация -->
-        <div class="header" id="navHeader">
-            <button class="nav-btn double" id="prevYearBtn" title="Предыдущий год">««</button>
-            <button class="nav-btn" id="prevMonthBtn" title="Предыдущий месяц">‹</button>
-            <span class="month-title" id="monthTitle">Январь 2026</span>
-            <button class="nav-btn" id="nextMonthBtn" title="Следующий месяц">›</button>
-            <button class="nav-btn double" id="nextYearBtn" title="Следующий год">»»</button>
-        </div>
-
-        <!-- Дни недели -->
-        <div class="weekdays" id="weekdaysRow">
-            <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
-        </div>
-
-        <!-- Сетка календаря (месяц) -->
-        <div class="calendar-grid" id="calendarGrid"></div>
-
-        <!-- Годовой вид -->
-        <div class="year-grid" id="yearGrid"></div>
-
-        <!-- Статистика года -->
-        <div class="year-stats" id="yearStats">
-            <div>👧 Рабочих дней: <span id="yearWorkDays">0</span></div>
-            <div>👦 Выходных: <span id="yearRestDays">0</span></div>
-            <div>⏱ Часов: <span id="yearWorkHours">0</span></div>
-        </div>
-
-        <!-- Статистика месяца -->
-        <div class="stats" id="statsPanel">
-            <div class="stat-item work">
-                <span>👧 Рабочих:</span>
-                <span class="stat-value" id="workDays">0</span>
-            </div>
-            <div class="stat-item rest">
-                <span>👦 Выходных:</span>
-                <span class="stat-value" id="restDays">0</span>
-            </div>
-            <div class="stat-item hours">
-                <span>⏱ Часов:</span>
-                <span class="stat-value" id="workHours">0</span>
-                <span>(×12)</span>
-            </div>
-        </div>
-
-        <!-- Кнопка сброса -->
-        <button class="reset-btn" id="resetBtn">🔄 Сбросить всё</button>
+  <!-- Вкладка: Песочница -->
+  <div class="tab-content active" id="tab-sandbox">
+    <div class="sandbox-container">
+      <div class="hud">
+        <div class="counter">ОБЪЕКТОВ: <span id="objCount">0</span></div>
+        <button class="btn btn-chaos" id="btnChaos">💥 ХАОС</button>
+        <button class="btn btn-spawn" id="btnSpawn">+ ЕЩЁ</button>
+        <button class="btn btn-reset" id="btnReset">↺ СБРОС</button>
+        <button class="btn btn-sound" id="btnSound" title="Звук">🔊</button>
+      </div>
+      <div class="hint">Тяни и бросай элементы • Кликай по фигурам и бомбам • Жми «ХАОС»</div>
+      <canvas id="world"></canvas>
     </div>
+  </div>
 
-    <!-- Firebase (SDK) -->
-    <script type="module">
-        import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-        import {
-            getDatabase,
-            ref,
-            set,
-            get,
-            onValue
-        } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+  <!-- Вкладка: Gemini -->
+  <div class="tab-content" id="tab-gemini">
+    <div class="gemini-container">
+      <iframe 
+        class="gemini-frame" 
+        src="https://gemini.google.com/app" 
+        allow="clipboard-write; clipboard-read"
+        sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals"
+      ></iframe>
+    </div>
+  </div>
 
-        // Конфигурация Firebase
-        const firebaseConfig = {
-            apiKey: "AIzaSyBvZtcXunNclFktlCpgoTHIUDPi1wHcnGg",
-            authDomain: "otzivi-ac292.firebaseapp.com",
-            databaseURL: "https://otzivi-ac292-default-rtdb.firebaseio.com",
-            projectId: "otzivi-ac292",
-            storageBucket: "otzivi-ac292.firebasestorage.app",
-            messagingSenderId: "1011146666432",
-            appId: "1:1011146666432:web:44ace2eb3410d2d99d5825"
+  <script>
+    /* =====================================================================
+       УПРАВЛЕНИЕ ВКЛАДКАМИ
+       ===================================================================== */
+    const tabButtons = document.querySelectorAll('.tab-btn');
+    const tabContents = document.querySelectorAll('.tab-content');
+
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetTab = btn.dataset.tab;
+        
+        // Убираем активный класс со всех кнопок и вкладок
+        tabButtons.forEach(b => b.classList.remove('active'));
+        tabContents.forEach(c => c.classList.remove('active'));
+        
+        // Добавляем активный класс нужным
+        btn.classList.add('active');
+        document.getElementById(`tab-${targetTab}`).classList.add('active');
+        
+        // Инициализируем песочницу только если она активна
+        if (targetTab === 'sandbox' && !window.sandboxInitialized) {
+          initSandbox();
+          window.sandboxInitialized = true;
+        }
+      });
+    });
+
+    /* =====================================================================
+       1. ЗВУКОВОЙ ДВИЖОК (WEB AUDIO API — БЕЗ ВНЕШНИХ ФАЙЛОВ)
+       ===================================================================== */
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.lastHitTime = 0;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playPop(pitch = 420) {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 1.8, now + 0.08);
+
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      playBounce(intensity = 0.5) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        if (now - this.lastHitTime < 0.035) return;
+        this.lastHitTime = now;
+
+        const vol = Math.min(0.22, Math.max(0.02, intensity * 0.15));
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        const baseFreq = 130 + Math.random() * 90;
+        osc.frequency.setValueAtTime(baseFreq, now);
+        osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
+
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.065);
+      }
+
+      playBoom() {
+        if (!this.enabled) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(28, now + 0.35);
+
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /* =====================================================================
+       2. НАСТРОЙКА MATTER.JS И CANVAS
+       ===================================================================== */
+    const {
+      Engine, World, Bodies, Body, Composite, Constraint,
+      Mouse, MouseConstraint, Events, Vector
+    } = Matter;
+
+    let engine, world, canvas, ctx, objCountEl;
+    let width, height;
+    let walls = [];
+    let particles = [];
+    let shakeTime = 0;
+
+    function initSandbox() {
+      canvas = document.getElementById('world');
+      ctx = canvas.getContext('2d');
+      objCountEl = document.getElementById('objCount');
+
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+
+      engine = Engine.create();
+      world = engine.world;
+      engine.gravity.y = 1.05;
+
+      const PALETTE = [
+        '#00f0ff', '#ff2e93', '#a6ff00', '#ffaa00', '#b84dff', '#00ff9d'
+      ];
+
+      function randomColor() {
+        return PALETTE[Math.floor(Math.random() * PALETTE.length)];
+      }
+
+      function createWalls() {
+        if (walls.length) World.remove(world, walls);
+        const t = 100;
+        const wallOpts = {
+          isStatic: true,
+          restitution: 0.85,
+          friction: 0.3,
+          label: 'wall'
         };
+        walls = [
+          Bodies.rectangle(width / 2, height + t / 2, width + 400, t, wallOpts),
+          Bodies.rectangle(width / 2, -t * 2, width + 400, t, wallOpts),
+          Bodies.rectangle(-t / 2, height / 2, t, height * 3, wallOpts),
+          Bodies.rectangle(width + t / 2, height / 2, t, height * 3, wallOpts)
+        ];
+        World.add(world, walls);
+      }
 
-        const app = initializeApp(firebaseConfig);
-        const database = getDatabase(app);
+      function spawnButton(x, y, text) {
+        const w = Math.max(105, text.length * 13 + 34);
+        const h = 44;
+        const body = Bodies.rectangle(x, y, w, h, {
+          chamfer: { radius: 14 },
+          restitution: 0.72,
+          friction: 0.25,
+          density: 0.002
+        });
+        body.custom = { type: 'button', w, h, text, color: randomColor() };
+        return body;
+      }
 
-        // Константы
-        const START_DATE_STR = '2026-01-01';
-        const END_RECALC_STR = '2100-12-31';
-        const BEGIN_RECALC_STR = '2020-01-01';
-        const WORK_ICON = '👧';
-        const REST_ICON = '👦';
-        const WORK = 'work';
-        const REST = 'rest';
-        const FIREBASE_PATH = 'calendar_overrides';
+      function spawnLetter(x, y, char, isStatic = false) {
+        const size = Math.min(64, Math.max(44, width * 0.055));
+        const body = Bodies.rectangle(x, y, size, size, {
+          isStatic,
+          chamfer: { radius: 12 },
+          restitution: 0.8,
+          friction: 0.2
+        });
+        body.custom = { type: 'letter', size, char, color: randomColor() };
+        return body;
+      }
 
-        // Состояние
-        let dayStatuses = {};
-        let userOverrides = {};
-        let initialLoadComplete = false;
-        let saveTimeout = null;
-        let currentYear;
-        let currentMonth;
-        let isYearView = false;
+      function spawnBall(x, y) {
+        const r = 18 + Math.random() * 18;
+        const body = Bodies.circle(x, y, r, {
+          restitution: 0.94,
+          friction: 0.05,
+          frictionAir: 0.005
+        });
+        body.custom = { type: 'ball', r, color: randomColor() };
+        return body;
+      }
 
-        // DOM
-        const syncDot = document.getElementById('syncDot');
-        const syncText = document.getElementById('syncText');
-        const mainContainer = document.getElementById('mainContainer');
-        const monthViewBtn = document.getElementById('monthViewBtn');
-        const yearViewBtn = document.getElementById('yearViewBtn');
-        const monthTitle = document.getElementById('monthTitle');
-        const calendarGrid = document.getElementById('calendarGrid');
-        const yearGrid = document.getElementById('yearGrid');
-        const weekdaysRow = document.getElementById('weekdaysRow');
-        const statsPanel = document.getElementById('statsPanel');
-        const yearStats = document.getElementById('yearStats');
-        const resetBtn = document.getElementById('resetBtn');
-        const prevMonthBtn = document.getElementById('prevMonthBtn');
-        const nextMonthBtn = document.getElementById('nextMonthBtn');
+      function spawnSlimeCube(x, y) {
+        const size = 38 + Math.random() * 18;
+        const body = Bodies.rectangle(x, y, size, size, {
+          chamfer: { radius: 10 },
+          restitution: 0.15,
+          friction: 0.95,
+          frictionStatic: 2.0
+        });
+        body.custom = { type: 'slime', size, color: '#a6ff00' };
+        return body;
+      }
 
-        // ── Вспомогательные функции ──
-        function formatDate(date) {
-            const y = date.getFullYear();
-            const m = String(date.getMonth() + 1).padStart(2, '0');
-            const d = String(date.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
-        }
-        function parseDate(str) {
-            const [y, m, d] = str.split('-').map(Number);
-            return new Date(y, m - 1, d);
-        }
-        function makeDate(year, month, day) {
-            return new Date(year, month, day);
-        }
+      function spawnBomb(x, y) {
+        const r = 26;
+        const body = Bodies.polygon(x, y, 6, r, {
+          restitution: 0.65,
+          friction: 0.3
+        });
+        body.custom = { type: 'bomb', r, color: '#ff2e55' };
+        return body;
+      }
 
-        // ── Синхронизация ──
-        function setSyncStatus(status, text) {
-            syncDot.className = 'sync-dot ' + status;
-            syncText.textContent = text;
-        }
+      function spawnPill(x, y) {
+        const w = 74;
+        const h = 30;
+        const body = Bodies.rectangle(x, y, w, h, {
+          chamfer: { radius: 15 },
+          restitution: 0.85,
+          friction: 0.15
+        });
+        body.custom = { type: 'pill', w, h, color: randomColor() };
+        return body;
+      }
 
-        async function saveOverridesToFirebase() {
-            if (!initialLoadComplete) return;
-            try {
-                setSyncStatus('syncing', 'Сохранение...');
-                await set(ref(database, FIREBASE_PATH), userOverrides);
-                setSyncStatus('synced', 'Сохранено');
-            } catch (error) {
-                console.error('Ошибка сохранения:', error);
-                setSyncStatus('error', 'Ошибка');
-            }
-        }
-        function debouncedSave() {
-            if (saveTimeout) clearTimeout(saveTimeout);
-            saveTimeout = setTimeout(() => {
-                saveOverridesToFirebase();
-                saveTimeout = null;
-            }, 500);
-        }
+      function initScene() {
+        Composite.clear(world, false);
+        createWalls();
+        particles = [];
 
-        async function loadOverridesFromFirebase() {
-            try {
-                setSyncStatus('syncing', 'Загрузка...');
-                const snapshot = await get(ref(database, FIREBASE_PATH));
-                if (snapshot.exists()) {
-                    setSyncStatus('synced', 'Загружено');
-                    return snapshot.val();
-                } else {
-                    setSyncStatus('synced', 'Нет данных');
-                    return {};
-                }
-            } catch (error) {
-                console.error('Ошибка загрузки:', error);
-                setSyncStatus('error', 'Ошибка');
-                return {};
-            }
+        const bodiesToAdd = [];
+
+        const title = 'СЛОМАЙ!';
+        const spacing = Math.min(72, (width - 40) / title.length);
+        const startX = width / 2 - ((title.length - 1) * spacing) / 2;
+        const startY = Math.max(115, height * 0.22);
+
+        for (let i = 0; i < title.length; i++) {
+          bodiesToAdd.push(spawnLetter(startX + i * spacing, startY, title[i], true));
         }
 
-        // ── Базовый цикл 2/2 ──
-        function computeBaseStatus(dateStr) {
-            const start = parseDate(START_DATE_STR);
-            const target = parseDate(dateStr);
-            const diffDays = Math.floor((target - start) / (1000 * 60 * 60 * 24));
-            if (diffDays >= 0) {
-                const block = Math.floor(diffDays / 2);
-                return (block % 2 === 0) ? WORK : REST;
-            } else {
-                const pos = Math.abs(diffDays) - 1;
-                const block = Math.floor(pos / 2);
-                return (block % 2 === 0) ? REST : WORK;
-            }
+        const btnLabels = ['НАЖМИ МЕНЯ', 'КУПИТЬ', '404 ERROR', 'ОК', 'НЕ ТРОГАТЬ', 'СОХРАНИТЬ'];
+        btnLabels.forEach((label, idx) => {
+          const bx = width * 0.2 + (idx % 3) * (width * 0.3) + (Math.random() - 0.5) * 40;
+          const by = height * 0.42 + Math.floor(idx / 3) * 75;
+          bodiesToAdd.push(spawnButton(bx, by, label));
+        });
+
+        const extraCount = width < 600 ? 32 : 46;
+        for (let i = 0; i < extraCount; i++) {
+          const rx = 60 + Math.random() * (width - 120);
+          const ry = 60 + Math.random() * (height * 0.65);
+          const roll = Math.random();
+
+          if (roll < 0.38) bodiesToAdd.push(spawnBall(rx, ry));
+          else if (roll < 0.62) bodiesToAdd.push(spawnSlimeCube(rx, ry));
+          else if (roll < 0.86) bodiesToAdd.push(spawnPill(rx, ry));
+          else bodiesToAdd.push(spawnBomb(rx, ry));
         }
 
-        function rebuildFullStatuses() {
-            const startDate = parseDate(START_DATE_STR);
-            const endDate = parseDate(END_RECALC_STR);
-            const cursor = new Date(startDate);
-            dayStatuses = {};
-            let status = WORK;
-            let count = 0;
+        World.add(world, bodiesToAdd);
+        updateCounter();
+      }
 
-            while (cursor <= endDate) {
-                dayStatuses[formatDate(cursor)] = status;
-                count++;
-                if (count >= 2) { count = 0;
-                    status = (status === WORK) ? REST : WORK; }
-                cursor.setDate(cursor.getDate() + 1);
-            }
+      function updateCounter() {
+        const count = Composite.allBodies(world).filter(b => b.custom).length;
+        objCountEl.textContent = count;
+      }
 
-            const beginDate = parseDate(BEGIN_RECALC_STR);
-            const backCursor = new Date(startDate);
-            backCursor.setDate(backCursor.getDate() - 1);
-            status = REST;
-            count = 0;
-            while (backCursor >= beginDate) {
-                dayStatuses[formatDate(backCursor)] = status;
-                count++;
-                if (count >= 2) { count = 0;
-                    status = (status === WORK) ? REST : WORK; }
-                backCursor.setDate(backCursor.getDate() - 1);
-            }
-
-            for (const dateStr of Object.keys(userOverrides)) {
-                if (dateStr < BEGIN_RECALC_STR || dateStr > END_RECALC_STR) continue;
-                dayStatuses[dateStr] = userOverrides[dateStr];
-                recalculateBothDirections(dateStr);
-            }
+      function createParticles(x, y, color, count = 16) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2 + Math.random() * 7;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            r: 2.5 + Math.random() * 4,
+            color,
+            alpha: 1
+          });
         }
+      }
 
-        function getStatus(dateStr) {
-            return dayStatuses.hasOwnProperty(dateStr) ? dayStatuses[dateStr] : computeBaseStatus(dateStr);
-        }
+      function explodeAt(x, y, radius = 260, force = 0.085) {
+        sfx.playBoom();
+        shakeTime = 12;
+        createParticles(x, y, '#ff2e93', 28);
+        createParticles(x, y, '#ffaa00', 18);
 
-        // ── Пересчёт ──
-        function recalculateForward(anchorDateStr) {
-            const anchorDate = parseDate(anchorDateStr);
-            const anchorStatus = dayStatuses[anchorDateStr];
-            if (!anchorStatus) return;
-            let runLength = 1;
-            const checkDate = new Date(anchorDate);
-            const beginLimit = parseDate(BEGIN_RECALC_STR);
-            while (true) {
-                checkDate.setDate(checkDate.getDate() - 1);
-                if (checkDate < beginLimit) break;
-                if (getStatus(formatDate(checkDate)) === anchorStatus) runLength++;
-                else break;
-            }
-            let currentStatus = anchorStatus;
-            let daysLeft = runLength >= 2 ? (currentStatus = (currentStatus === WORK) ? REST : WORK, 2) : 2 - runLength;
-            const cursor = new Date(anchorDate);
-            cursor.setDate(cursor.getDate() + 1);
-            const endDate = parseDate(END_RECALC_STR);
-            while (cursor <= endDate) {
-                dayStatuses[formatDate(cursor)] = currentStatus;
-                daysLeft--;
-                if (daysLeft === 0) { currentStatus = (currentStatus === WORK) ? REST : WORK;
-                    daysLeft = 2; }
-                cursor.setDate(cursor.getDate() + 1);
-            }
-        }
+        const allBodies = Composite.allBodies(world);
+        allBodies.forEach(body => {
+          if (!body.custom) return;
+          if (body.isStatic) Body.setStatic(body, false);
 
-        function recalculateBackward(anchorDateStr) {
-            const anchorDate = parseDate(anchorDateStr);
-            const anchorStatus = dayStatuses[anchorDateStr];
-            if (!anchorStatus) return;
-            let runLength = 1;
-            const checkDate = new Date(anchorDate);
-            const endLimit = parseDate(END_RECALC_STR);
-            while (true) {
-                checkDate.setDate(checkDate.getDate() + 1);
-                if (checkDate > endLimit) break;
-                if (getStatus(formatDate(checkDate)) === anchorStatus) runLength++;
-                else break;
-            }
-            let currentStatus = anchorStatus;
-            let daysLeft = runLength >= 2 ? (currentStatus = (currentStatus === WORK) ? REST : WORK, 2) : 2 - runLength;
-            const cursor = new Date(anchorDate);
-            cursor.setDate(cursor.getDate() - 1);
-            const beginDate = parseDate(BEGIN_RECALC_STR);
-            while (cursor >= beginDate) {
-                dayStatuses[formatDate(cursor)] = currentStatus;
-                daysLeft--;
-                if (daysLeft === 0) { currentStatus = (currentStatus === WORK) ? REST : WORK;
-                    daysLeft = 2; }
-                cursor.setDate(cursor.getDate() - 1);
-            }
-        }
-
-        function recalculateBothDirections(anchorDateStr) {
-            recalculateForward(anchorDateStr);
-            recalculateBackward(anchorDateStr);
-        }
-
-        // ── Обработчик клика ──
-        function handleDayClick(dateStr) {
-            const oldStatus = getStatus(dateStr);
-            const newStatus = (oldStatus === WORK) ? REST : WORK;
-            userOverrides[dateStr] = newStatus;
-            dayStatuses[dateStr] = newStatus;
-            recalculateBothDirections(dateStr);
-            renderAll();
-            debouncedSave();
-        }
-
-        // ── Отрисовка ──
-        function renderMonthView(year, month) {
-            const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь',
-                'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-            monthTitle.textContent = `${monthNames[month]} ${year}`;
-
-            const firstDay = makeDate(year, month, 1);
-            const daysInMonth = makeDate(year, month + 1, 0).getDate();
-            let startOffset = firstDay.getDay() - 1;
-            if (startOffset < 0) startOffset = 6;
-
-            const totalCells = 42;
-            const todayStr = formatDate(new Date());
-
-            calendarGrid.innerHTML = '';
-            for (let i = 0; i < totalCells; i++) {
-                const dayOffset = i - startOffset;
-                const cellDate = makeDate(year, month, 1 + dayOffset);
-                const cellDateStr = formatDate(cellDate);
-                const cellMonth = cellDate.getMonth();
-                const isCurrentMonth = (cellMonth === month);
-                const isToday = (cellDateStr === todayStr);
-                const status = getStatus(cellDateStr);
-                const icon = (status === WORK) ? WORK_ICON : REST_ICON;
-                const cssClass = (status === WORK) ? 'work-day' : 'rest-day';
-
-                const div = document.createElement('div');
-                div.className = 'day-cell ' + cssClass;
-                if (!isCurrentMonth) div.classList.add('other-month');
-                if (isToday) div.classList.add('today');
-                div.innerHTML = `<span class="day-num">${cellDate.getDate()}</span><span class="icon">${icon}</span>`;
-                div.addEventListener('click', () => handleDayClick(cellDateStr));
-                calendarGrid.appendChild(div);
-            }
-
-            // Статистика месяца
-            let workCount = 0, restCount = 0;
-            for (let d = 1; d <= daysInMonth; d++) {
-                const status = getStatus(formatDate(makeDate(year, month, d)));
-                if (status === WORK) workCount++;
-                else restCount++;
-            }
-            document.getElementById('workDays').textContent = workCount;
-            document.getElementById('restDays').textContent = restCount;
-            document.getElementById('workHours').textContent = workCount * 12;
-        }
-
-        function renderYearView(year) {
-            monthTitle.textContent = `${year}`;
-            const monthNames = ['Январь','Февраль','Март','Апрель','Май','Июнь',
-                'Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-            const todayStr = formatDate(new Date());
-
-            yearGrid.innerHTML = '';
-            let totalWorkDays = 0, totalRestDays = 0;
-
-            for (let m = 0; m < 12; m++) {
-                const miniMonth = document.createElement('div');
-                miniMonth.className = 'mini-month';
-                miniMonth.addEventListener('click', () => {
-                    currentMonth = m;
-                    switchToMonthView();
-                });
-                miniMonth.title = `Открыть ${monthNames[m]} ${year}`;
-
-                const titleDiv = document.createElement('div');
-                titleDiv.className = 'mini-month-title';
-                titleDiv.textContent = monthNames[m];
-                miniMonth.appendChild(titleDiv);
-
-                const miniWeekdays = document.createElement('div');
-                miniWeekdays.className = 'mini-weekdays';
-                ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach(d => {
-                    const span = document.createElement('span');
-                    span.textContent = d;
-                    miniWeekdays.appendChild(span);
-                });
-                miniMonth.appendChild(miniWeekdays);
-
-                const miniGrid = document.createElement('div');
-                miniGrid.className = 'mini-grid';
-
-                const firstDay = makeDate(year, m, 1);
-                const daysInMonth = makeDate(year, m + 1, 0).getDate();
-                let startOffset = firstDay.getDay() - 1;
-                if (startOffset < 0) startOffset = 6;
-
-                let workCount = 0, restCount = 0;
-
-                for (let i = 0; i < 42; i++) {
-                    const dayOffset = i - startOffset;
-                    const cellDate = makeDate(year, m, 1 + dayOffset);
-                    const cellDateStr = formatDate(cellDate);
-                    const cellMonth = cellDate.getMonth();
-                    const isCurrentMonth = (cellMonth === m);
-                    const isToday = (cellDateStr === todayStr);
-                    const status = getStatus(cellDateStr);
-                    const cssClass = (status === WORK) ? 'work-day' : 'rest-day';
-
-                    if (isCurrentMonth) {
-                        if (status === WORK) workCount++;
-                        else restCount++;
-                    }
-
-                    const cell = document.createElement('div');
-                    cell.className = 'mini-cell ' + cssClass;
-                    if (!isCurrentMonth) cell.classList.add('other-month');
-                    if (isToday) cell.classList.add('today');
-                    cell.textContent = cellDate.getDate();
-                    cell.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        handleDayClick(cellDateStr);
-                    });
-                    cell.title = cellDateStr;
-                    miniGrid.appendChild(cell);
-                }
-
-                totalWorkDays += workCount;
-                totalRestDays += restCount;
-                miniMonth.appendChild(miniGrid);
-                yearGrid.appendChild(miniMonth);
-            }
-
-            document.getElementById('yearWorkDays').textContent = totalWorkDays;
-            document.getElementById('yearRestDays').textContent = totalRestDays;
-            document.getElementById('yearWorkHours').textContent = totalWorkDays * 12;
-        }
-
-        // ── Переключение видов ──
-        function switchToMonthView() {
-            if (!isYearView) return;
-            isYearView = false;
-            mainContainer.classList.remove('year-view');
-            monthViewBtn.classList.add('active');
-            yearViewBtn.classList.remove('active');
-            weekdaysRow.style.display = '';
-            statsPanel.style.display = '';
-            resetBtn.style.display = '';
-            yearGrid.style.display = 'none';
-            yearStats.style.display = 'none';
-            calendarGrid.style.display = 'grid';
-            calendarGrid.classList.add('fade-in');
-            setTimeout(() => calendarGrid.classList.remove('fade-in'), 400);
-            document.getElementById('prevMonthBtn').style.display = '';
-            document.getElementById('nextMonthBtn').style.display = '';
-            renderMonthView(currentYear, currentMonth);
-        }
-
-        function switchToYearView() {
-            if (isYearView) return;
-            isYearView = true;
-            mainContainer.classList.add('year-view');
-            yearViewBtn.classList.add('active');
-            monthViewBtn.classList.remove('active');
-            weekdaysRow.style.display = 'none';
-            statsPanel.style.display = 'none';
-            resetBtn.style.display = 'none';
-            calendarGrid.style.display = 'none';
-            yearGrid.style.display = 'grid';
-            yearStats.style.display = 'flex';
-            document.getElementById('prevMonthBtn').style.display = 'none';
-            document.getElementById('nextMonthBtn').style.display = 'none';
-            yearGrid.classList.add('fade-in');
-            setTimeout(() => yearGrid.classList.remove('fade-in'), 400);
-            renderYearView(currentYear);
-        }
-
-        function renderAll() {
-            if (isYearView) renderYearView(currentYear);
-            else renderMonthView(currentYear, currentMonth);
-        }
-
-        // ── Навигация ──
-        function goToPrevMonth() {
-            if (isYearView) return;
-            calendarGrid.classList.add('fade-out');
-            setTimeout(() => {
-                currentMonth--;
-                if (currentMonth < 0) { currentMonth = 11;
-                    currentYear--; }
-                renderMonthView(currentYear, currentMonth);
-                calendarGrid.classList.remove('fade-out');
-                calendarGrid.classList.add('fade-in');
-                setTimeout(() => calendarGrid.classList.remove('fade-in'), 400);
-            }, 150);
-        }
-
-        function goToNextMonth() {
-            if (isYearView) return;
-            calendarGrid.classList.add('fade-out');
-            setTimeout(() => {
-                currentMonth++;
-                if (currentMonth > 11) { currentMonth = 0;
-                    currentYear++; }
-                renderMonthView(currentYear, currentMonth);
-                calendarGrid.classList.remove('fade-out');
-                calendarGrid.classList.add('fade-in');
-                setTimeout(() => calendarGrid.classList.remove('fade-in'), 400);
-            }, 150);
-        }
-
-        function goToPrevYear() {
-            currentYear--;
-            if (isYearView) {
-                yearGrid.classList.add('fade-out');
-                setTimeout(() => {
-                    renderYearView(currentYear);
-                    yearGrid.classList.remove('fade-out');
-                    yearGrid.classList.add('fade-in');
-                    setTimeout(() => yearGrid.classList.remove('fade-in'), 400);
-                }, 150);
-            } else {
-                calendarGrid.classList.add('fade-out');
-                setTimeout(() => {
-                    renderMonthView(currentYear, currentMonth);
-                    calendarGrid.classList.remove('fade-out');
-                    calendarGrid.classList.add('fade-in');
-                    setTimeout(() => calendarGrid.classList.remove('fade-in'), 400);
-                }, 150);
-            }
-        }
-
-        function goToNextYear() {
-            currentYear++;
-            if (isYearView) {
-                yearGrid.classList.add('fade-out');
-                setTimeout(() => {
-                    renderYearView(currentYear);
-                    yearGrid.classList.remove('fade-out');
-                    yearGrid.classList.add('fade-in');
-                    setTimeout(() => yearGrid.classList.remove('fade-in'), 400);
-                }, 150);
-            } else {
-                calendarGrid.classList.add('fade-out');
-                setTimeout(() => {
-                    renderMonthView(currentYear, currentMonth);
-                    calendarGrid.classList.remove('fade-out');
-                    calendarGrid.classList.add('fade-in');
-                    setTimeout(() => calendarGrid.classList.remove('fade-in'), 400);
-                }, 150);
-            }
-        }
-
-        // ── Сброс ──
-        async function resetAll() {
-            if (!confirm('Удалить все ваши изменения?')) return;
-            userOverrides = {};
-            rebuildFullStatuses();
-            renderAll();
-            try {
-                setSyncStatus('syncing', 'Сброс...');
-                await set(ref(database, FIREBASE_PATH), {});
-                setSyncStatus('synced', 'Сброшено');
-            } catch (error) {
-                setSyncStatus('error', 'Ошибка сброса');
-            }
-        }
-
-        // ── Инициализация ──
-        async function init() {
-            console.log('🚀 Запуск тёмного календаря...');
-
-            userOverrides = await loadOverridesFromFirebase();
-            rebuildFullStatuses();
-
-            const today = new Date();
-            currentYear = today.getFullYear();
-            currentMonth = today.getMonth();
-            if (today < parseDate(START_DATE_STR)) { currentYear = 2026;
-                currentMonth = 0; }
-
-            renderMonthView(currentYear, currentMonth);
-            initialLoadComplete = true;
-            setSyncStatus('synced', 'Готово');
-
-            // Кнопки
-            document.getElementById('prevMonthBtn').addEventListener('click', goToPrevMonth);
-            document.getElementById('nextMonthBtn').addEventListener('click', goToNextMonth);
-            document.getElementById('prevYearBtn').addEventListener('click', goToPrevYear);
-            document.getElementById('nextYearBtn').addEventListener('click', goToNextYear);
-            resetBtn.addEventListener('click', resetAll);
-
-            monthViewBtn.addEventListener('click', switchToMonthView);
-            yearViewBtn.addEventListener('click', switchToYearView);
-
-            // Клавиатура
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'ArrowLeft') { e.preventDefault();
-                    goToPrevMonth(); }
-                else if (e.key === 'ArrowRight') { e.preventDefault();
-                    goToNextMonth(); }
-                else if (e.key === 'ArrowUp') { e.preventDefault();
-                    goToPrevYear(); }
-                else if (e.key === 'ArrowDown') { e.preventDefault();
-                    goToNextYear(); }
+          const diff = Vector.sub(body.position, { x, y });
+          const dist = Vector.magnitude(diff);
+          if (dist < radius && dist > 1) {
+            const dir = Vector.normalise(diff);
+            const strength = (1 - dist / radius) * force * body.mass;
+            Body.applyForce(body, body.position, {
+              x: dir.x * strength,
+              y: dir.y * strength - 0.02 * body.mass
             });
+            Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.4);
+          }
+        });
+      }
 
-            // Синхронизация в реальном времени
-            onValue(ref(database, FIREBASE_PATH), (snapshot) => {
-                if (!initialLoadComplete) return;
-                const remoteData = snapshot.exists() ? snapshot.val() : {};
-                const remoteKeys = JSON.stringify(Object.keys(remoteData).sort());
-                const localKeys = JSON.stringify(Object.keys(userOverrides).sort());
-                if (remoteKeys !== localKeys) {
-                    console.log('🌐 Синхронизация...');
-                    userOverrides = remoteData;
-                    rebuildFullStatuses();
-                    renderAll();
-                    setSyncStatus('synced', 'Синхронизировано');
-                }
-            });
+      function triggerChaos() {
+        sfx.playBoom();
+        shakeTime = 16;
+        const allBodies = Composite.allBodies(world);
 
-            console.log('✅ Готово!');
+        allBodies.forEach(body => {
+          if (!body.custom) return;
+          if (body.isStatic) Body.setStatic(body, false);
+
+          if (body.custom.type !== 'bomb' && body.custom.type !== 'slime') {
+            body.custom.color = randomColor();
+          }
+
+          Body.setVelocity(body, {
+            x: (Math.random() - 0.5) * 34,
+            y: -12 - Math.random() * 24
+          });
+          Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.5);
+        });
+
+        createParticles(width / 2, height / 2, '#00f0ff', 35);
+        createParticles(width / 2, height / 2, '#ff2e93', 35);
+      }
+
+      function spawnExtraWave() {
+        sfx.playPop(520);
+        const batch = [];
+        for (let i = 0; i < 10; i++) {
+          const rx = 80 + Math.random() * (width - 160);
+          const ry = 60 + Math.random() * 120;
+          const r = Math.random();
+          if (r < 0.3) batch.push(spawnBall(rx, ry));
+          else if (r < 0.55) batch.push(spawnButton(rx, ry, 'БОНУС!'));
+          else if (r < 0.8) batch.push(spawnSlimeCube(rx, ry));
+          else batch.push(spawnBomb(rx, ry));
+        }
+        World.add(world, batch);
+        updateCounter();
+      }
+
+      const mouse = Mouse.create(canvas);
+      const mouseConstraint = MouseConstraint.create(engine, {
+        mouse,
+        constraint: { stiffness: 0.22, render: { visible: false } }
+      });
+      World.add(world, mouseConstraint);
+
+      let pointerDownPos = null;
+      let draggedBody = null;
+
+      Events.on(mouseConstraint, 'startdrag', (e) => {
+        sfx.init();
+        draggedBody = e.body;
+        pointerDownPos = { ...mouse.position };
+        if (draggedBody && draggedBody.isStatic) {
+          Body.setStatic(draggedBody, false);
+        }
+      });
+
+      Events.on(mouseConstraint, 'enddrag', (e) => {
+        if (!draggedBody || !pointerDownPos) return;
+        const dist = Vector.magnitude(Vector.sub(mouse.position, pointerDownPos));
+
+        if (dist < 8 && draggedBody.custom) {
+          handleBodyClick(draggedBody);
+        }
+        draggedBody = null;
+        pointerDownPos = null;
+      });
+
+      canvas.addEventListener('pointerdown', (e) => {
+        sfx.init();
+        const rect = canvas.getBoundingClientRect();
+        const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        const bodies = Composite.allBodies(world);
+        const hit = Matter.Query.point(bodies, pt)[0];
+
+        if (hit && hit.isStatic && hit.custom) {
+          Body.setStatic(hit, false);
+          handleBodyClick(hit);
+        }
+      });
+
+      function handleBodyClick(body) {
+        const c = body.custom;
+        if (!c) return;
+
+        if (c.type === 'bomb') {
+          const pos = { ...body.position };
+          World.remove(world, body);
+          updateCounter();
+          explodeAt(pos.x, pos.y, 320, 0.11);
+        } else {
+          sfx.playPop(360 + Math.random() * 240);
+          if (c.type !== 'slime') c.color = randomColor();
+          createParticles(body.position.x, body.position.y, c.color, 10);
+
+          Body.setVelocity(body, {
+            x: (Math.random() - 0.5) * 14,
+            y: -11 - Math.random() * 7
+          });
+          Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.35);
+        }
+      }
+
+      Events.on(engine, 'collisionStart', (event) => {
+        event.pairs.forEach(pair => {
+          const { bodyA, bodyB } = pair;
+          const speedA = Vector.magnitude(bodyA.velocity);
+          const speedB = Vector.magnitude(bodyB.velocity);
+          const impact = speedA + speedB;
+
+          if (impact > 2.2) {
+            sfx.playBounce(impact / 18);
+          }
+
+          if (bodyA.isStatic && bodyA.custom && impact > 2) Body.setStatic(bodyA, false);
+          if (bodyB.isStatic && bodyB.custom && impact > 2) Body.setStatic(bodyB, false);
+
+          if (impact > 5) {
+            if (bodyA.custom?.type === 'pill') bodyA.custom.color = randomColor();
+            if (bodyB.custom?.type === 'pill') bodyB.custom.color = randomColor();
+          }
+
+          if (bodyA.custom?.type === 'slime' && !bodyB.isStatic) {
+            Body.setVelocity(bodyB, Vector.mult(bodyB.velocity, 0.65));
+          }
+          if (bodyB.custom?.type === 'slime' && !bodyA.isStatic) {
+            Body.setVelocity(bodyA, Vector.mult(bodyA.velocity, 0.65));
+          }
+        });
+      });
+
+      function drawRoundedRect(ctx, w, h, r) {
+        ctx.beginPath();
+        ctx.roundRect(-w / 2, -h / 2, w, h, r);
+        ctx.closePath();
+      }
+
+      function renderLoop() {
+        Engine.update(engine, 1000 / 60);
+
+        ctx.clearRect(0, 0, width, height);
+
+        ctx.save();
+        if (shakeTime > 0) {
+          const dx = (Math.random() - 0.5) * shakeTime;
+          const dy = (Math.random() - 0.5) * shakeTime;
+          ctx.translate(dx, dy);
+          shakeTime *= 0.88;
+          if (shakeTime < 0.5) shakeTime = 0;
         }
 
-        init();
-    </script>
+        const bodies = Composite.allBodies(world);
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          const c = b.custom;
+          if (!c) continue;
+
+          ctx.save();
+          ctx.translate(b.position.x, b.position.y);
+          ctx.rotate(b.angle);
+
+          ctx.shadowColor = c.color;
+          ctx.shadowBlur = 14;
+
+          if (c.type === 'button') {
+            drawRoundedRect(ctx, c.w, c.h, 14);
+            ctx.fillStyle = '#15192e';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = c.color;
+            ctx.stroke();
+
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 13px "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(c.text, 0, 1);
+
+          } else if (c.type === 'letter') {
+            drawRoundedRect(ctx, c.size, c.size, 12);
+            ctx.fillStyle = c.color;
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#0b0d17';
+            ctx.font = `900 ${Math.round(c.size * 0.58)}px "Segoe UI", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(c.char, 0, 2);
+
+          } else if (c.type === 'ball') {
+            ctx.beginPath();
+            ctx.arc(0, 0, c.r, 0, Math.PI * 2);
+            ctx.fillStyle = c.color;
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.beginPath();
+            ctx.arc(-c.r * 0.3, -c.r * 0.3, c.r * 0.25, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.fill();
+
+          } else if (c.type === 'slime') {
+            drawRoundedRect(ctx, c.size, c.size, 10);
+            ctx.fillStyle = 'rgba(166, 255, 0, 0.25)';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = c.color;
+            ctx.stroke();
+
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(-7, -3, 3.2, 0, Math.PI * 2);
+            ctx.arc(7, -3, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+
+          } else if (c.type === 'pill') {
+            drawRoundedRect(ctx, c.w, c.h, 15);
+            ctx.fillStyle = c.color;
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = 'rgba(11, 13, 23, 0.35)';
+            ctx.fillRect(-2, -c.h / 2, 4, c.h);
+
+          } else if (c.type === 'bomb') {
+            ctx.beginPath();
+            for (let k = 0; k < 6; k++) {
+              const a = (Math.PI / 3) * k;
+              const px = Math.cos(a) * c.r;
+              const py = Math.sin(a) * c.r;
+              if (k === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fillStyle = '#240b14';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = c.color;
+            ctx.stroke();
+
+            ctx.shadowBlur = 0;
+            ctx.font = '18px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('💣', 0, 1);
+          }
+
+          ctx.restore();
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.15;
+          p.alpha -= 0.025;
+
+          if (p.alpha <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+        requestAnimationFrame(renderLoop);
+      }
+
+      document.getElementById('btnChaos').addEventListener('click', triggerChaos);
+      document.getElementById('btnSpawn').addEventListener('click', spawnExtraWave);
+      document.getElementById('btnReset').addEventListener('click', () => {
+        sfx.playPop(300);
+        initScene();
+      });
+
+      const btnSound = document.getElementById('btnSound');
+      btnSound.addEventListener('click', () => {
+        sfx.enabled = !sfx.enabled;
+        btnSound.textContent = sfx.enabled ? '🔊' : '🔇';
+      });
+
+      window.addEventListener('resize', () => {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+        createWalls();
+      });
+
+      initScene();
+      renderLoop();
+    }
+
+    // Инициализируем песочницу сразу (она активна по умолчанию)
+    initSandbox();
+    window.sandboxInitialized = true;
+  </script>
 </body>
 </html>
