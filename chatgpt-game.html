@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CHAOS LAB — сломай сайт</title>
+<style>
+  :root { color-scheme: dark; --bg:#080b16; --panel:rgba(17,23,43,.78); --line:rgba(148,163,255,.16); --cyan:#5ee7ff; --pink:#ff5fc8; --lime:#c8ff62; }
+  * { box-sizing:border-box; }
+  html,body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--bg); font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif; color:#f5f7ff; }
+  body { background:radial-gradient(ellipse at 18% 15%,rgba(70,53,150,.25),transparent 40%),radial-gradient(ellipse at 82% 78%,rgba(0,177,200,.14),transparent 38%),#080b16; }
+  #scene { position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  .grid { position:fixed; inset:0; pointer-events:none; opacity:.2; background-image:linear-gradient(rgba(139,160,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(139,160,255,.12) 1px,transparent 1px); background-size:42px 42px; mask-image:linear-gradient(to bottom,black,transparent 90%); }
+  .vignette { position:fixed; inset:0; pointer-events:none; box-shadow:inset 0 0 180px rgba(0,0,0,.42); }
+  header { position:fixed; top:clamp(18px,4vw,42px); left:clamp(18px,5vw,58px); pointer-events:none; z-index:2; }
+  .eyebrow { color:var(--cyan); font-size:10px; font-weight:900; letter-spacing:.28em; text-transform:uppercase; margin-bottom:9px; }
+  h1 { font-size:clamp(27px,5vw,54px); line-height:.92; letter-spacing:-.065em; margin:0; font-weight:950; text-shadow:0 0 32px rgba(94,231,255,.18); }
+  h1 span { color:var(--pink); }
+  .sub { margin-top:12px; color:#9ba6c8; font-size:clamp(11px,1.4vw,13px); letter-spacing:.02em; }
+  .panel { position:fixed; z-index:5; top:20px; right:20px; width:min(245px,calc(100vw - 36px)); padding:15px; border:1px solid var(--line); border-radius:20px; background:var(--panel); backdrop-filter:blur(18px); box-shadow:0 18px 60px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.06); }
+  .panel-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:13px; }
+  .panel-title { font-size:10px; letter-spacing:.2em; color:#9da9cc; font-weight:900; }
+  .live { display:flex; align-items:center; gap:6px; color:#a5f58a; font-size:9px; letter-spacing:.12em; font-weight:900; }
+  .live i { width:6px; height:6px; border-radius:50%; background:#a5f58a; box-shadow:0 0 10px #a5f58a; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .stat { border:1px solid rgba(255,255,255,.07); border-radius:12px; padding:9px 10px; background:rgba(255,255,255,.035); }
+  .stat small { display:block; color:#8995b8; font-size:9px; letter-spacing:.12em; text-transform:uppercase; }
+  .stat strong { display:block; font-size:21px; line-height:1.2; margin-top:3px; font-variant-numeric:tabular-nums; }
+  .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  button { font:inherit; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .action { min-height:43px; border-radius:12px; font-size:11px; font-weight:950; letter-spacing:.11em; transition:transform .15s,filter .15s,box-shadow .15s; }
+  .action:active { transform:scale(.96); }
+  .chaos { color:#180b20; background:linear-gradient(135deg,#ff68c9,#ff9b72); box-shadow:0 6px 22px rgba(255,95,200,.2); }
+  .reset { color:#dce7ff; background:rgba(130,154,255,.12); border:1px solid rgba(150,170,255,.2); }
+  .hint { margin:12px 2px 0; color:#7f8bad; font-size:10px; line-height:1.5; }
+  .hint b { color:#c8d5ff; }
+  .bottom { position:fixed; left:clamp(18px,5vw,58px); bottom:24px; color:#7480a4; font-size:10px; letter-spacing:.12em; pointer-events:none; z-index:2; }
+  .bottom span { color:#b8c5ef; }
+  .toast { position:fixed; z-index:6; left:50%; bottom:26px; transform:translate(-50%,18px); opacity:0; pointer-events:none; padding:10px 15px; border:1px solid rgba(94,231,255,.25); border-radius:999px; background:rgba(13,20,39,.88); color:#dffaff; font-size:11px; letter-spacing:.08em; transition:.25s; white-space:nowrap; }
+  .toast.show { opacity:1; transform:translate(-50%,0); }
+  @media(max-width:620px) {
+    header { top:20px; }
+    h1 { font-size:34px; }
+    .sub { max-width:190px; line-height:1.4; }
+    .panel { top:auto; right:12px; bottom:12px; width:190px; padding:11px; border-radius:16px; }
+    .panel-top { margin-bottom:8px; }
+    .stats { gap:6px; margin-bottom:8px; }
+    .stat { padding:6px 8px; }
+    .stat strong { font-size:17px; }
+    .action { min-height:38px; font-size:10px; }
+    .hint { display:none; }
+    .bottom { left:18px; bottom:22px; max-width:calc(100vw - 220px); font-size:9px; line-height:1.5; }
+  }
+  @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important; } }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Интерактивная физическая песочница"></canvas>
+<div class="grid"></div><div class="vignette"></div>
+<header>
+  <div class="eyebrow">Interactive physics playground / 001</div>
+  <h1>CHAOS <span>LAB</span></h1>
+  <div class="sub">Слишком много порядка. Пора это исправить.</div>
+</header>
+<section class="panel" aria-label="Панель управления">
+  <div class="panel-top"><div class="panel-title">CONTROL DECK</div><div class="live"><i></i> LIVE PHYSICS</div></div>
+  <div class="stats">
+    <div class="stat"><small>Объекты</small><strong id="count">0</strong></div>
+    <div class="stat"><small>Столкновения</small><strong id="hits">0</strong></div>
+  </div>
+  <div class="actions">
+    <button class="action chaos" id="chaos">✦ ХАОС</button>
+    <button class="action reset" id="reset">↺ СБРОС</button>
+  </div>
+  <div class="hint"><b>Клик</b> — ударить · <b>Тяни</b> — схватить и бросить<br><b>Двойной клик</b> — добавить шарик</div>
+</section>
+<div class="bottom">GRAB IT. THROW IT. <span>BREAK THE RULES.</span></div>
+<div class="toast" id="toast">СИСТЕМА ПОТЕРЯЛА КОНТРОЛЬ</div>
+<script>
+(() => {
+  'use strict';
+
+  // ===== Настройки и состояние =====
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d', { alpha: true });
+  const countEl = document.getElementById('count');
+  const hitsEl = document.getElementById('hits');
+  const toast = document.getElementById('toast');
+
+  const COLORS = ['#5ee7ff','#ff5fc8','#c8ff62','#a78bfa','#ffad66','#70f0b2'];
+  const TYPES = ['ball','square','letter','button','star'];
+  const LETTERS = ['О','Й','Х','!','?','Я','Z','+','Ж','Э'];
+  let W = innerWidth, H = innerHeight, dpr = 1;
+  let objects = [], particles = [], drag = null, pointer = {x:0,y:0};
+  let collisions = 0, lastSound = 0, audioCtx = null, toastTimer = 0;
+  let lastTime = 0, accumulator = 0, objectId = 0;
+  const FIXED_DT = 1 / 120;
+  const MAX_OBJECTS = 90;
+
+  // ===== Звук через Web Audio API =====
+  function sound(freq=220, duration=.055, type='sine', volume=.035) {
+    try {
+      audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = type; osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(45,freq*.62), now+duration);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(.001, now+duration);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now+duration);
+    } catch (_) { /* Звук может быть недоступен — игра продолжит работать */ }
+  }
+  function impactSound(power) {
+    const now = performance.now();
+    if (now-lastSound < 55 || power < 1.5) return;
+    lastSound = now;
+    sound(125 + Math.min(power,18)*24, .045, 'triangle', .018);
+  }
+
+  // ===== Вспомогательные функции =====
+  const rand = (a,b) => a + Math.random()*(b-a);
+  const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+  const hypot = Math.hypot;
+  function resize() {
+    W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
+    canvas.style.width = W+'px'; canvas.style.height = H+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    for (const o of objects) {
+      o.x = clamp(o.x, o.r, W-o.r);
+      o.y = clamp(o.y, o.r, H-o.r);
+    }
+  }
+  addEventListener('resize', resize, {passive:true});
+
+  // ===== Создание объектов =====
+  function makeObject(type, x, y, color, size) {
+    const r = size || (type==='button' ? rand(30,40) : type==='letter' ? rand(19,27) : rand(14,25));
+    return {
+      id: ++objectId, type, x, y, vx:rand(-2,2), vy:rand(-2,1),
+      r, mass:Math.max(.7,r*r/500), angle:rand(-.4,.4), av:rand(-.04,.04),
+      color:color || COLORS[Math.floor(Math.random()*COLORS.length)],
+      text:type==='letter' ? LETTERS[Math.floor(Math.random()*LETTERS.length)] : '',
+      label:type==='button' ? ['CLICK','NOPE','BOOM','LOL'][Math.floor(Math.random()*4)] : '',
+      pulse:0, glow:0, grabbed:false, sleep:0
+    };
+  }
+  function seed() {
+    objects = []; particles = []; collisions = 0; objectId = 0;
+    const types = ['button','letter','ball','square','star'];
+    const total = Math.min(58, Math.max(34, Math.floor(W*H/14500)));
+    for (let i=0;i<total;i++) {
+      const type = types[i%types.length], r = type==='button'?34:type==='letter'?23:rand(15,24);
+      const x = rand(r+12,Math.max(r+13,W-r-12));
+      const y = rand(Math.max(115,r+10),Math.max(116,H-r-100));
+      objects.push(makeObject(type,x,y,COLORS[i%COLORS.length],r));
+    }
+    updateStats();
+  }
+  function updateStats() { countEl.textContent=objects.length; hitsEl.textContent=collisions; }
+
+  // ===== Частицы и эффекты =====
+  function burst(x,y,color,power=1,count=12) {
+    for(let i=0;i<count;i++) {
+      const a=rand(0,Math.PI*2), s=rand(1,5)*power;
+      particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(18,34),max:34,size:rand(1.5,4),color});
+    }
+  }
+  function showToast(message) {
+    toast.textContent=message; toast.classList.add('show');
+    clearTimeout(toastTimer); toastTimer=setTimeout(()=>toast.classList.remove('show'),1500);
+  }
+
+  // ===== Физика: интеграция, стены, трение =====
+  function step(dt) {
+    const gravity=850, air=0.9992, wallBounce=.72;
+    for(const o of objects) {
+      if(o.grabbed) continue;
+      o.vy += gravity*dt;
+      o.vx *= Math.pow(air,dt*60); o.vy *= Math.pow(air,dt*60);
+      o.x += o.vx*dt; o.y += o.vy*dt;
+      o.angle += o.av*dt*60; o.av *= .998;
+      o.pulse *= .91; o.glow *= .94;
+      if(o.x<o.r) { o.x=o.r; o.vx=Math.abs(o.vx)*wallBounce; o.av+=rand(-.12,.12); }
+      if(o.x>W-o.r) { o.x=W-o.r; o.vx=-Math.abs(o.vx)*wallBounce; o.av+=rand(-.12,.12); }
+      if(o.y<o.r) { o.y=o.r; o.vy=Math.abs(o.vy)*wallBounce; }
+      if(o.y>H-o.r) {
+        o.y=H-o.r; if(Math.abs(o.vy)>55) impactSound(Math.abs(o.vy)*.012);
+        o.vy=-Math.abs(o.vy)*.67; o.vx*=.985;
+        if(Math.abs(o.vy)<24) o.vy=0;
+        o.av*=.94;
+      }
+    }
+
+    // Парные столкновения: круговая аппроксимация для всех форм.
+    for(let i=0;i<objects.length;i++) for(let j=i+1;j<objects.length;j++) {
+      const a=objects[i], b=objects[j];
+      if(a.grabbed && b.grabbed) continue;
+      let dx=b.x-a.x, dy=b.y-a.y, dist=hypot(dx,dy), min=a.r+b.r;
+      if(dist===0) { dx=.01; dist=.01; }
+      if(dist>=min) continue;
+      const nx=dx/dist, ny=dy/dist, overlap=min-dist;
+      const invA=a.grabbed?0:1/a.mass, invB=b.grabbed?0:1/b.mass, invSum=invA+invB;
+      if(!invSum) continue;
+      a.x-=nx*overlap*(invA/invSum)*.82; a.y-=ny*overlap*(invA/invSum)*.82;
+      b.x+=nx*overlap*(invB/invSum)*.82; b.y+=ny*overlap*(invB/invSum)*.82;
+      const rvx=b.vx-a.vx, rvy=b.vy-a.vy, along=rvx*nx+rvy*ny;
+      if(along<0) {
+        const impulse=-(1+.76)*along/invSum;
+        const ix=impulse*nx, iy=impulse*ny;
+        if(!a.grabbed){a.vx-=ix*invA;a.vy-=iy*invA;a.av-=ny*impulse*.0008;}
+        if(!b.grabbed){b.vx+=ix*invB;b.vy+=iy*invB;b.av+=nx*impulse*.0008;}
+        if(Math.abs(along)>85) { collisions++; impactSound(Math.abs(along)*.012); }
+      }
+    }
+    for(const p of particles) { p.x+=p.vx; p.y+=p.vy; p.vx*=.97; p.vy=p.vy*.97+.035; p.life--; }
+    particles=particles.filter(p=>p.life>0);
+  }
+
+  // ===== Рендеринг объектов =====
+  function roundedRect(x,y,w,h,r) {
+    ctx.beginPath(); ctx.roundRect(x,y,w,h,r);
+  }
+  function drawObject(o) {
+    ctx.save(); ctx.translate(o.x,o.y); ctx.rotate(o.angle);
+    ctx.shadowColor=o.color; ctx.shadowBlur=12+o.glow*18;
+    const scale=1+o.pulse*.16; ctx.scale(scale,scale);
+    if(o.type==='ball') {
+      const g=ctx.createRadialGradient(-o.r*.35,-o.r*.4,1,0,0,o.r);
+      g.addColorStop(0,'#ffffff'); g.addColorStop(.18,o.color); g.addColorStop(1,o.color+'88');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,o.r,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.45)'; ctx.lineWidth=1.5; ctx.stroke();
+    } else if(o.type==='square') {
+      ctx.fillStyle=o.color; roundedRect(-o.r,-o.r,o.r*2,o.r*2,7); ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.45)'; ctx.lineWidth=1.5; ctx.stroke();
+    } else if(o.type==='letter') {
+      ctx.font=`950 ${o.r*1.65}px system-ui`; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.lineWidth=4; ctx.strokeStyle='rgba(8,11,22,.75)'; ctx.strokeText(o.text,0,1);
+      ctx.fillStyle=o.color; ctx.fillText(o.text,0,0);
+    } else if(o.type==='button') {
+      ctx.fillStyle=o.color; roundedRect(-o.r*1.22,-o.r*.67,o.r*2.44,o.r*1.34,13); ctx.fill();
+      ctx.fillStyle='rgba(12,14,30,.82)'; ctx.font=`900 ${Math.max(10,o.r*.42)}px system-ui`;
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(o.label,0,1);
+      ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=1.3; ctx.stroke();
+    } else if(o.type==='star') {
+      ctx.beginPath();
+      for(let k=0;k<10;k++) { const a=-Math.PI/2+k*Math.PI/5, rr=k%2?o.r*.48:o.r; const x=Math.cos(a)*rr,y=Math.sin(a)*rr; k?ctx.lineTo(x,y):ctx.moveTo(x,y); }
+      ctx.closePath(); ctx.fillStyle=o.color; ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=1.4; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function render() {
+    ctx.clearRect(0,0,W,H);
+    // Мягкие световые пятна под физическими объектами.
+    for(const o of objects) {
+      ctx.save(); ctx.globalAlpha=.13; ctx.fillStyle=o.color; ctx.shadowColor=o.color; ctx.shadowBlur=22;
+      ctx.beginPath(); ctx.ellipse(o.x,o.y+o.r*.7,o.r*.75,4,0,0,Math.PI*2); ctx.fill(); ctx.restore();
+    }
+    for(const o of objects) drawObject(o);
+    for(const p of particles) {
+      ctx.globalAlpha=Math.max(0,p.life/p.max); ctx.fillStyle=p.color;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.size*(p.life/p.max),0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
+
+  // ===== Ввод: выбор, перетаскивание и бросок =====
+  function pos(e) {
+    const rect=canvas.getBoundingClientRect();
+    return {x:e.clientX-rect.left,y:e.clientY-rect.top};
+  }
+  function hitTest(x,y) {
+    for(let i=objects.length-1;i>=0;i--) {
+      const o=objects[i], dx=x-o.x,dy=y-o.y;
+      if(dx*dx+dy*dy<(o.r+8)*(o.r+8)) return o;
+    }
+    return null;
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    e.preventDefault(); const p=pos(e); pointer=p;
+    const o=hitTest(p.x,p.y);
+    if(o) {
+      drag={o,px:p.x,py:p.y,lastX:p.x,lastY:p.y,lastT:performance.now(),vx:0,vy:0,moved:false};
+      o.grabbed=true; o.pulse=1; o.glow=1;
+      canvas.setPointerCapture(e.pointerId);
+      sound(340,.04,'sine',.018);
+    } else {
+      burst(p.x,p.y,COLORS[Math.floor(Math.random()*COLORS.length)],.8,8);
+    }
+  },{passive:false});
+  canvas.addEventListener('pointermove',e=>{
+    if(!drag) return;
+    const p=pos(e), now=performance.now(), elapsed=Math.max(8,now-drag.lastT);
+    const o=drag.o, dx=p.x-drag.px, dy=p.y-drag.py;
+    if(Math.abs(dx)+Math.abs(dy)>3) drag.moved=true;
+    o.x=clamp(p.x,o.r,W-o.r); o.y=clamp(p.y,o.r,H-o.r);
+    drag.vx=(p.x-drag.lastX)/elapsed*1000; drag.vy=(p.y-drag.lastY)/elapsed*1000;
+    drag.lastX=p.x; drag.lastY=p.y; drag.lastT=now; drag.px=p.x; drag.py=p.y;
+  },{passive:true});
+  function release() {
+    if(!drag) return;
+    const o=drag.o; o.grabbed=false;
+    o.vx=clamp(drag.vx*1.05,-1450,1450); o.vy=clamp(drag.vy*1.05,-1450,1450);
+    o.av+=clamp(o.vx*.0003,-.6,.6);
+    if(!drag.moved) {
+      o.vy-=260; o.vx+=rand(-95,95); o.pulse=1; o.glow=1;
+      burst(o.x,o.y,o.color,.8,10); sound(260+Math.random()*180,.07,'triangle',.03);
+    } else sound(180,.05,'sawtooth',.015);
+    drag=null;
+  }
+  canvas.addEventListener('pointerup',release);
+  canvas.addEventListener('pointercancel',release);
+  canvas.addEventListener('dblclick',e=>{
+    const p=pos(e); addObject('ball',p.x,p.y); sound(520,.08,'sine',.025);
+  });
+
+  // ===== Управление хаосом и сбросом =====
+  function addObject(type,x,y) {
+    if(objects.length>=MAX_OBJECTS) objects.shift();
+    const o=makeObject(type,x,y); o.vx=rand(-180,180); o.vy=rand(-220,40);
+    objects.push(o); burst(x,y,o.color,.7,9); updateStats();
+  }
+  document.getElementById('chaos').addEventListener('click',()=>{
+    for(const o of objects) {
+      const a=rand(0,Math.PI*2), power=rand(280,920);
+      o.vx+=Math.cos(a)*power; o.vy+=Math.sin(a)*power-150;
+      o.av+=rand(-.8,.8); o.pulse=1; o.glow=1;
+      burst(o.x,o.y,o.color,.65,4);
+    }
+    sound(95,.22,'sawtooth',.05); showToast('СИСТЕМА ПОТЕРЯЛА КОНТРОЛЬ');
+  });
+  document.getElementById('reset').addEventListener('click',()=>{
+    seed(); sound(480,.12,'sine',.03); showToast('ПОРЯДОК ВОССТАНОВЛЕН… ПОКА ЧТО');
+  });
+
+  // ===== Главный цикл с фиксированным шагом физики =====
+  function frame(time) {
+    const delta=Math.min((time-lastTime)/1000||0,.05); lastTime=time;
+    accumulator+=delta;
+    let steps=0;
+    while(accumulator>=FIXED_DT && steps<8) { step(FIXED_DT); accumulator-=FIXED_DT; steps++; }
+    if(steps===8) accumulator=0; // Защита от долгого зависания вкладки.
+    render();
+    if((time|0)%8<2) updateStats();
+    requestAnimationFrame(frame);
+  }
+
+  resize(); seed(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
